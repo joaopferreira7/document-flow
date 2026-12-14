@@ -27,7 +27,7 @@
 - [x] Contexto de tenant e `@TenantId`; empresas com validação de CNPJ alfanumérico
 - [x] Auditoria básica
 
-**Pronto quando:** a matriz de perfis e o isolamento entre duas organizações estão cobertos por testes. Passou localmente em 14/12/2026: `RoleMatrixIT` cruza os 4 perfis com os 8 endpoints protegidos e verifica que todo endpoint declara quem pode chamá-lo; `TenantIsolationIT` tenta ler e alterar, pelo id, dados de outra organização e recebe 404.
+**Pronto quando:** a matriz de perfis e o isolamento entre duas organizações estão cobertos por testes. Passou em 14/12/2026, localmente e no GitHub Actions (78 testes): `RoleMatrixIT` cruza os 4 perfis com os 8 endpoints protegidos e verifica que todo endpoint declara quem pode chamá-lo; `TenantIsolationIT` tenta ler e alterar, pelo id, dados de outra organização e recebe 404.
 
 ## Fase 2 — Documentos
 
