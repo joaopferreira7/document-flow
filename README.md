@@ -8,14 +8,20 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**Fase 0, Fundação.** A aplicação sobe, conecta no PostgreSQL e no RabbitMQ, aplica as migrações e responde em `/actuator/health`. As funcionalidades de negócio começam na Fase 1. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
+**Fase 1, Acesso e organizações.** Dá para cadastrar uma organização, entrar, convidar pessoas com perfis diferentes e cadastrar as empresas (CNPJs) da organização. A próxima fase é o upload de documentos. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 O que já existe:
+
+- Cadastro de organização com o primeiro usuário (OWNER) e a primeira empresa; login com JWT RS256 de 15 min e refresh token opaco rotacionado a cada uso. Se um refresh token já trocado reaparece, a sessão inteira é derrubada
+- Quatro perfis (OWNER, ADMIN, ANALYST, VIEWER), convites de uso único, troca de organização para quem participa de mais de uma
+- Isolamento entre organizações com `@TenantId` do Hibernate e FKs compostas no banco; recurso de outra organização responde 404. Testes tentam o vazamento de propósito
+- CNPJ alfanumérico (válido desde julho de 2026) validado pelo dígito verificador
+- Senhas com Argon2id, bloqueio temporário de conta e limite por IP; trilha de auditoria que a aplicação só consegue inserir
 
 - Monólito modular com os pacotes de cada módulo e um teste que falha se um módulo usar o interior de outro (Spring Modulith)
 - PostgreSQL 18 com Flyway e **dois usuários**: o Flyway altera a estrutura; a aplicação só lê e escreve dados. Um teste prova que a aplicação não consegue criar tabela
 - Erros em ProblemDetail (RFC 9457), com `X-Correlation-Id` em toda resposta e nos logs
-- API fechada por padrão: só health, info e a documentação são públicos
+- API fechada por padrão: além de health, info e documentação, só cadastro, login, refresh, logout e aceite de convite são públicos. Um teste falha se algum endpoint esquecer de declarar quem pode chamá-lo
 - Logs em JSON no perfil `prod`; OpenAPI em `/swagger-ui.html`
 - Testes de integração com Testcontainers, rodando no GitHub Actions a cada push
 
@@ -37,6 +43,21 @@ docker compose up -d
 ```
 
 No Windows, use `mvnw.cmd` no lugar de `./mvnw`.
+
+Primeiros passos na API (a lista completa está em `/swagger-ui.html`):
+
+```bash
+# cadastra a organização, o primeiro usuário e a primeira empresa; já devolve os tokens
+curl -X POST localhost:8080/api/v1/auth/register -H 'Content-Type: application/json' -d '{
+  "organizationName": "Comercial Exemplo", "fullName": "Ana Souza",
+  "email": "ana@exemplo.com.br", "password": "uma-senha-longa",
+  "company": {"taxId": "12.ABC.345/01DE-35", "legalName": "Comercial Exemplo Ltda"}}'
+
+# com o accessToken da resposta
+curl localhost:8080/api/v1/companies -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+Sem chaves JWT no `.env`, o compose gera um par na memória a cada início (os tokens deixam de valer quando a aplicação reinicia). Em produção, defina `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY`; o `.env.example` mostra como gerar.
 
 ## Documentação
 

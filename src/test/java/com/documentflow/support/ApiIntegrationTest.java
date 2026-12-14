@@ -1,0 +1,127 @@
+package com.documentflow.support;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.documentflow.TestcontainersConfiguration;
+import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Base dos testes de API: aplicação inteira, Postgres e RabbitMQ reais (Testcontainers). */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+public abstract class ApiIntegrationTest {
+
+    protected static final String PASSWORD = "senha-de-teste-123";
+    protected static final String CNPJ = "11222333000181";
+    protected static final String CNPJ_ALPHANUMERIC = "12ABC34501DE35";
+
+    @Autowired
+    protected MockMvc mvc;
+
+    /** Sessão de um usuário numa organização, como o cliente da API a guardaria. */
+    public record Session(String accessToken, String refreshToken, String organizationId, String email) {
+        public String role() {
+            return claim("role");
+        }
+
+        public String userId() {
+            return claim("sub");
+        }
+
+        private String claim(String name) {
+            String payload = new String(Base64.getUrlDecoder().decode(accessToken.split("\\.")[1]),
+                    StandardCharsets.UTF_8);
+            return JsonPath.read(payload, "$." + name);
+        }
+    }
+
+    protected static String uniqueEmail(String prefix) {
+        return prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@exemplo.com.br";
+    }
+
+    protected Session register(String organizationName) throws Exception {
+        return register(organizationName, uniqueEmail("dono"), CNPJ);
+    }
+
+    protected Session register(String organizationName, String email, String taxId) throws Exception {
+        String body = """
+                {"organizationName": "%s", "fullName": "Pessoa Dona", "email": "%s", "password": "%s",
+                 "company": {"taxId": "%s", "legalName": "%s Ltda"}}
+                """.formatted(organizationName, email, PASSWORD, taxId, organizationName);
+        return session(mvc.perform(json(post("/api/v1/auth/register"), body)).andExpect(status().isCreated()), email);
+    }
+
+    protected ResultActions login(String email, String password) throws Exception {
+        return mvc.perform(json(post("/api/v1/auth/login"),
+                "{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, password)));
+    }
+
+    protected Session loginOk(String email) throws Exception {
+        return session(login(email, PASSWORD).andExpect(status().isOk()), email);
+    }
+
+    protected ResultActions refresh(String refreshToken) throws Exception {
+        return mvc.perform(json(post("/api/v1/auth/refresh"), "{\"refreshToken\": \"%s\"}".formatted(refreshToken)));
+    }
+
+    /** Convida, aceita e devolve a sessão do novo membro. */
+    protected Session addMember(Session manager, String role) throws Exception {
+        String email = uniqueEmail(role.toLowerCase());
+        String token = createInvitation(manager, email, role);
+        return session(mvc.perform(json(post("/api/v1/invitations/accept"),
+                "{\"token\": \"%s\", \"fullName\": \"Pessoa %s\", \"password\": \"%s\"}".formatted(token, role, PASSWORD)))
+                .andExpect(status().isOk()), email);
+    }
+
+    protected String createInvitation(Session manager, String email, String role) throws Exception {
+        String body = mvc.perform(json(as(manager, post("/api/v1/invitations")),
+                        "{\"email\": \"%s\", \"role\": \"%s\"}".formatted(email, role)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.token");
+    }
+
+    protected String companyIdOf(Session session) throws Exception {
+        String body = mvc.perform(as(session, get("/api/v1/companies"))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.content[0].id");
+    }
+
+    protected String membershipIdOf(Session manager, String email) throws Exception {
+        String body = mvc.perform(as(manager, get("/api/v1/members?size=100"))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        java.util.List<String> ids = JsonPath.read(body, "$.content[?(@.email == '%s')].id".formatted(email));
+        return ids.getFirst();
+    }
+
+    protected static MockHttpServletRequestBuilder as(Session session, MockHttpServletRequestBuilder request) {
+        return request.header("Authorization", "Bearer " + session.accessToken());
+    }
+
+    protected static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {
+        return request.contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    protected static MockHttpServletRequestBuilder patchJson(String url, String body) {
+        return json(patch(url), body);
+    }
+
+    protected static Session session(ResultActions result, String email) throws Exception {
+        String body = result.andReturn().getResponse().getContentAsString();
+        return new Session(JsonPath.read(body, "$.accessToken"), JsonPath.read(body, "$.refreshToken"),
+                JsonPath.read(body, "$.organization.id"), email);
+    }
+}

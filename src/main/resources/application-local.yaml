@@ -7,6 +7,11 @@ spring:
   rabbitmq:
     password: ${RABBITMQ_PASSWORD:documentflow_dev}
 
+documentflow:
+  security:
+    jwt:
+      allow-ephemeral-key: true
+
 management:
   endpoint:
     health:

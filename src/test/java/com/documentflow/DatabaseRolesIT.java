@@ -49,6 +49,18 @@ class DatabaseRolesIT {
     }
 
     @Test
+    void auditTrailIsInsertOnlyForTheApplication() {
+        appConnection.update("""
+                INSERT INTO audit_log (id, action, occurred_at) VALUES (gen_random_uuid(), 'SONDA', now())
+                """);
+
+        assertThatThrownBy(() -> appConnection.update("UPDATE audit_log SET action = 'ALTERADA'"))
+                .rootCause().hasMessageContaining("permission denied for table audit_log");
+        assertThatThrownBy(() -> appConnection.update("DELETE FROM audit_log"))
+                .rootCause().hasMessageContaining("permission denied for table audit_log");
+    }
+
+    @Test
     void migrationsRanAsTheSchemaOwner() {
         try (var migrator = DriverManager.getConnection(postgres.getJdbcUrl(), MIGRATOR_USER, MIGRATOR_PASSWORD);
              var statement = migrator.createStatement();

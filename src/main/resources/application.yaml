@@ -44,6 +44,12 @@ management:
         enabled: true
       show-details: never
 
+documentflow:
+  security:
+    jwt:
+      private-key: ${JWT_PRIVATE_KEY:}
+      public-key: ${JWT_PUBLIC_KEY:}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
