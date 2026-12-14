@@ -9,16 +9,16 @@
 
 ## Fase 0 — Fundação
 
-- [ ] Repositório Git e GitHub (`.gitignore` e README prontos)
+- [x] Repositório Git e GitHub, `.gitignore`, README
 - [x] Esqueleto Spring Boot com Maven Wrapper e os pacotes dos módulos
 - [x] `compose.yaml` (PostgreSQL, RabbitMQ), `Dockerfile`, profiles e `.env.example`
 - [x] Flyway com usuários de migração e de aplicação separados, com teste provando que a aplicação não altera a estrutura
 - [x] `ProblemDetail`, logs JSON, `correlationId`, Actuator, OpenAPI
-- [x] Workflow de CI escrito; teste de fronteiras entre módulos; Testcontainers funcionando (CI roda quando o repositório for para o GitHub)
+- [x] CI no GitHub Actions; teste de fronteiras entre módulos; Testcontainers funcionando
 - [x] Compatibilidade confirmada com o Boot 4.2.0: Spring Modulith 2.2.0, Testcontainers 2.0.5, springdoc-openapi 3.3.0
 - [ ] Confirmar o comportamento do `@TenantId` quando não há tenant definido (relay, agendador, `iam`). Movido para o início da Fase 1, junto da primeira entidade com tenant
 
-**Pronto quando:** clone limpo + `./mvnw verify` passa; `docker compose --profile full up` responde em `/actuator/health`. Os dois passaram localmente em 14/12/2026; o teste a partir de um clone limpo fica para quando o repositório existir.
+**Pronto quando:** clone limpo + `./mvnw verify` passa; `docker compose --profile full up` responde em `/actuator/health`. Os dois passaram em 14/12/2026, localmente e no GitHub Actions a partir de um clone limpo.
 
 ## Fase 1 — Acesso e organizações
 

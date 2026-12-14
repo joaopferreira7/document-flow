@@ -296,8 +296,7 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
     <li><a href="#como-funciona">Como funciona</a></li>
     <li><a href="#decisoes">Decisões</a></li>
     <li><a href="#roadmap">Roadmap</a></li>
-    <!-- LINK STEP: endereço do repositório -->
-    <li><a class="btn btn-ghost" data-link="github" href="https://github.com/">Ver no GitHub</a></li>
+    <li><a class="btn btn-ghost" data-link="github" href="https://github.com/joaopferreira7/document-flow">Ver no GitHub</a></li>
   </ul>
 </nav>
 
@@ -325,8 +324,7 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
         <h1 class="split">Conferência automática de documentos fiscais.</h1>
         <p class="sub">Um projeto de back-end em Java 21 e Spring Boot, do planejamento ao deploy.</p>
         <div class="row">
-          <!-- LINK STEP: endereço do repositório -->
-          <a class="btn btn-accent" data-link="github" href="https://github.com/">Ver no GitHub
+                <a class="btn btn-accent" data-link="github" href="https://github.com/joaopferreira7/document-flow">Ver no GitHub
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15L15 5M8 5h7v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
           <a class="btn btn-ghost" href="#como-funciona">Como funciona</a>
         </div>
@@ -337,8 +335,7 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
       <span class="kick">Contas a pagar</span>
       <h1>Conferência automática de documentos fiscais.</h1>
       <p>Nota fiscal, pedido e pagamento comparados sem ninguém abrir uma planilha. Um projeto de back-end em Java e Spring Boot.</p>
-      <!-- LINK STEP: endereço do repositório -->
-      <a class="btn btn-accent" data-link="github" href="https://github.com/">Ver no GitHub</a>
+        <a class="btn btn-accent" data-link="github" href="https://github.com/joaopferreira7/document-flow">Ver no GitHub</a>
     </div>
 
     <div class="cue" id="cue" aria-hidden="true">Role<span></span></div>
@@ -403,8 +400,7 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
       <div class="dec r" style="--i:4"><h3>Fila com o banco como fonte da verdade</h3><span class="vs">em vez de publicar direto no RabbitMQ</span><p>Salvar e publicar não cabem numa transação só. O banco guarda o job; a fila só avisa. Nenhum documento se perde.</p></div>
       <div class="dec r" style="--i:5"><h3>CNPJ como texto</h3><span class="vs">em vez de número</span><p>Desde julho de 2026 o CNPJ pode ter letras. Uma coluna numérica já nasceria quebrada.</p></div>
     </div>
-    <!-- LINK STEP: endereço da pasta docs no repositório -->
-    <a class="docs-link r" style="--i:6" data-link="docs" href="https://github.com/">Ler a documentação completa</a>
+    <a class="docs-link r" style="--i:6" data-link="docs" href="https://github.com/joaopferreira7/document-flow/tree/main/docs">Ler a documentação completa</a>
   </section>
 
   <section class="s" id="stack" data-reveal>
@@ -420,8 +416,8 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
     <p class="lede r" style="--i:2">Cada fase termina com software funcionando e testes passando. Esta página mostra a fase atual, sem maquiagem.</p>
     <ol class="road">
       <li class="r done" style="--i:3">Planejamento<small>Concluído</small></li>
-      <li class="r next" style="--i:4">Fundação<small>Próxima</small></li>
-      <li class="r" style="--i:5">Acesso</li>
+      <li class="r done" style="--i:4">Fundação<small>Concluído</small></li>
+      <li class="r next" style="--i:5">Acesso<small>Próxima</small></li>
       <li class="r" style="--i:6">Documentos</li>
       <li class="r" style="--i:7">Fila</li>
       <li class="r" style="--i:8">NF-e</li>
@@ -435,17 +431,16 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
     <h2 class="r">Perguntas que você talvez faça.</h2>
     <div class="faq">
       <details class="r" style="--i:1"><summary>Por que não microsserviços?<i aria-hidden="true">+</i></summary><p>Porque nada aqui precisa escalar separado ainda. O monólito é dividido em módulos com fronteiras testadas, então separar depois é possível.</p></details>
-      <details class="r" style="--i:2"><summary>Tem testes de verdade?<i aria-hidden="true">+</i></summary><p>Vai ter, desde a primeira fase. Regras e estados nascem com teste antes do código, e os testes de integração sobem PostgreSQL e RabbitMQ reais com Testcontainers.</p></details>
+      <details class="r" style="--i:2"><summary>Tem testes de verdade?<i aria-hidden="true">+</i></summary><p>Tem, desde a Fundação. Os testes de integração sobem PostgreSQL e RabbitMQ reais com Testcontainers e rodam no GitHub Actions a cada push. Regras e estados vão nascer com teste antes do código.</p></details>
       <details class="r" style="--i:3"><summary>Como um cliente não vê os dados de outro?<i aria-hidden="true">+</i></summary><p>O identificador da organização vem só do token, o Hibernate filtra as consultas e o banco recusa referência cruzada. O plano inclui testes que tentam o vazamento de propósito.</p></details>
-      <details class="r" style="--i:4"><summary>Isso vai rodar na minha máquina?<i aria-hidden="true">+</i></summary><p>Vai. A Fundação entrega um comando, docker compose up, que sobe o ambiente inteiro.</p></details>
+      <details class="r" style="--i:4"><summary>Isso roda na minha máquina?<i aria-hidden="true">+</i></summary><p>Roda. Um comando, docker compose --profile full up, sobe o banco, a fila e a aplicação.</p></details>
     </div>
   </section>
 
   <section class="s" id="cta" data-reveal>
     <h2 class="r">O projeto está aberto. Pode conferir.</h2>
     <div class="row r" style="--i:1">
-      <!-- LINK STEP: endereço do repositório -->
-      <a class="btn btn-accent" data-link="github" href="https://github.com/">Ver no GitHub
+        <a class="btn btn-accent" data-link="github" href="https://github.com/joaopferreira7/document-flow">Ver no GitHub
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15L15 5M8 5h7v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <!-- LINK STEP: endereço do LinkedIn -->
       <a class="alt" data-link="linkedin" href="https://www.linkedin.com/">Falar comigo no LinkedIn</a>
