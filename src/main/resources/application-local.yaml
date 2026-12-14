@@ -1,0 +1,13 @@
+# Desenvolvimento: infraestrutura do compose.yaml, senhas só de desenvolvimento.
+spring:
+  datasource:
+    password: ${DB_APP_PASSWORD:documentflow_app_dev}
+  flyway:
+    password: ${DB_MIGRATION_PASSWORD:documentflow_migrator_dev}
+  rabbitmq:
+    password: ${RABBITMQ_PASSWORD:documentflow_dev}
+
+management:
+  endpoint:
+    health:
+      show-details: always

@@ -1,0 +1,173 @@
+# DocumentFlow — Banco de Dados
+
+> PostgreSQL 18 · migrações Flyway · `hibernate.ddl-auto=validate`
+> Modelagem **inicial**: será refinada a cada fase do [ROADMAP](ROADMAP.md).
+
+## 1. Convenções
+
+- Tabelas e colunas em `snake_case`, em inglês, nomes no singular.
+- PK `id uuid` (UUIDv7, ordenável no tempo, gerado na aplicação).
+- Toda tabela de negócio tem `organization_id uuid not null`, `UNIQUE (organization_id, id)` e FKs **compostas** para outras tabelas de negócio. As tabelas abaixo omitem essa coluna repetida quando marcadas com 🏢.
+- `created_at` e `updated_at` em `timestamptz`; datas sem hora em `date`.
+- `version bigint` (controle otimista) onde há edição concorrente.
+- Dinheiro `numeric(15,2)`, quantidade `numeric(15,4)`, preço unitário `numeric(21,10)`, conforme a precisão da NF-e. **Nunca** `float`. Em Java, `BigDecimal` comparado com `compareTo`.
+- Enums como `varchar` com `CHECK`, não `ENUM` nativo (mais simples de evoluir).
+
+## 2. Entidades
+
+```mermaid
+erDiagram
+    ORGANIZATION ||--o{ MEMBERSHIP : possui
+    APP_USER ||--o{ MEMBERSHIP : participa
+    ORGANIZATION ||--o{ COMPANY : possui
+    ORGANIZATION ||--o{ BUSINESS_PARTNER : cadastra
+    ORGANIZATION ||--o{ DOCUMENT : recebe
+    DOCUMENT ||--o{ PROCESSING_JOB : gera
+    COMPANY ||--o{ INVOICE : recebe
+    BUSINESS_PARTNER ||--o{ INVOICE : emite
+    DOCUMENT ||--o{ INVOICE_SOURCE : origina
+    INVOICE ||--o{ INVOICE_SOURCE : tem
+    INVOICE ||--o{ INVOICE_ITEM : contem
+    INVOICE ||--o{ INVOICE_INSTALLMENT : parcela
+    COMPANY ||--o{ PURCHASE_ORDER : emite
+    BUSINESS_PARTNER ||--o{ PURCHASE_ORDER : atende
+    PURCHASE_ORDER ||--o{ PURCHASE_ORDER_ITEM : contem
+    BUSINESS_PARTNER ||--o{ PAYMENT : recebe
+    PURCHASE_ORDER_ITEM ||--o{ INVOICE_ITEM_LINK : atendido
+    INVOICE_ITEM ||--o{ INVOICE_ITEM_LINK : vincula
+    INVOICE ||--o{ INVOICE_ORDER_LINK : associada
+    PURCHASE_ORDER ||--o{ INVOICE_ORDER_LINK : associado
+    PAYMENT ||--o{ PAYMENT_LINK : liquida
+    INVOICE ||--o{ PAYMENT_LINK : liquidada
+    ORGANIZATION ||--o{ FINDING : possui
+    FINDING ||--o{ FINDING_EVENT : historico
+```
+
+### 2.1 Acesso (`iam`)
+
+| Tabela | Colunas principais | Restrições |
+|---|---|---|
+| `organization` | `id`, `name`, `status` | |
+| `app_user` | `email`, `password_hash`, `full_name`, `status`, `failed_login_count`, `locked_until` | `UNIQUE (lower(email))` |
+| `membership` 🏢 | `user_id`, `role`, `status`, `version` | `UNIQUE (organization_id, user_id)` |
+| `invitation` 🏢 | `email`, `role`, `token_hash`, `expires_at`, `accepted_at`, `invited_by` | `UNIQUE (token_hash)` |
+| `refresh_token` 🏢 | `user_id`, `family_id`, `token_hash`, `expires_at`, `revoked_at`, `replaced_by_id` | `UNIQUE (token_hash)` |
+
+`app_user` é global: uma pessoa, várias organizações.
+
+### 2.2 Cadastros (`registry`)
+
+| Tabela | Colunas principais | Restrições |
+|---|---|---|
+| `company` 🏢 | `tax_id varchar(14)`, `legal_name`, `trade_name`, `active` | `UNIQUE (organization_id, tax_id)` |
+| `business_partner` 🏢 | `tax_id varchar(14)`, `tax_id_type` (`CNPJ`/`CPF`), `legal_name` | `UNIQUE (organization_id, tax_id)` |
+| `item_code_mapping` 🏢 | `business_partner_id`, `supplier_code`, `internal_code` | `UNIQUE (organization_id, business_partner_id, supplier_code)` |
+
+### 2.3 Documentos e processamento
+
+| Tabela | Colunas principais | Restrições |
+|---|---|---|
+| `document` 🏢 | `company_id?`, `uploaded_by`, `type`, `status`, `status_reason`, `original_filename`, `content_type`, `size_bytes`, `sha256`, `storage_key`, `related_access_key?`, `extractor_version`, `version` | `UNIQUE (organization_id, sha256)` |
+| `document_status_history` 🏢 | `document_id`, `from_status`, `to_status`, `reason`, `actor_user_id?`, `occurred_at` | |
+| `document_issue` 🏢 | `document_id`, `job_id`, `severity`, `line_number?`, `field?`, `code`, `message` | |
+| `processing_job` 🏢 | `job_type`, `company_id?`, `document_id?`, `status`, `attempts`, `max_attempts`, `next_attempt_at`, `dispatched_at`, `locked_at`, `locked_by`, `last_error_code`, `last_error_message`, `correlation_id`, `finished_at` | ver abaixo |
+
+- `document.type`: `NFE`, `NFE_CANCELLATION`, `PURCHASE_ORDER_CSV`, `PAYMENT_CSV`, `DANFE_PDF`.
+- `document.status`: `QUEUED`, `PROCESSING`, `PROCESSED`, `REJECTED`, `FAILED`.
+- `processing_job.job_type`: `INGESTION`, `RECONCILIATION`.
+- `processing_job.status`: `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `DEAD`.
+- Índice único parcial: um único job de ingestão ativo por documento (`WHERE job_type='INGESTION' AND status IN ('PENDING','RUNNING')`).
+- Índice para o relay: `(next_attempt_at) WHERE status='PENDING'`.
+
+### 2.4 Registros (`records`)
+
+| Tabela | Colunas principais | Restrições |
+|---|---|---|
+| `invoice` 🏢 | `company_id`, `business_partner_id`, `access_key varchar(44)`, `number`, `series`, `issued_at`, `products_amount`, `total_amount`, `order_reference?`, `authorization_protocol`, `status` (`ACTIVE`/`CANCELLED`) | `UNIQUE (organization_id, access_key)` |
+| `invoice_source` 🏢 | `invoice_id`, `document_id`, `content_differs`, `total_amount` | `UNIQUE (organization_id, invoice_id, document_id)` |
+| `invoice_cancellation` 🏢 | `access_key`, `document_id`, `cancelled_at`, `protocol` | `UNIQUE (organization_id, access_key)` |
+| `invoice_item` 🏢 | `invoice_id`, `line_number`, `supplier_code`, `gtin?`, `description`, `ncm`, `cfop`, `unit`, `quantity`, `unit_price`, `total_amount`, `order_reference?`, `order_line_reference?` | `UNIQUE (organization_id, invoice_id, line_number)` |
+| `invoice_installment` 🏢 | `invoice_id`, `number`, `due_date`, `amount` | `UNIQUE (organization_id, invoice_id, number)` |
+| `purchase_order` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `order_number`, `issue_date`, `expected_delivery_date?`, `total_amount`, `status` (`OPEN`/`CANCELLED`) | `UNIQUE (organization_id, company_id, order_number)` |
+| `purchase_order_item` 🏢 | `purchase_order_id`, `line_number`, `item_code`, `gtin?`, `description`, `unit`, `quantity`, `unit_price`, `total_amount` | `UNIQUE (organization_id, purchase_order_id, line_number)` |
+| `payment` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `external_reference`, `payment_date`, `amount`, `invoice_access_key?`, `invoice_number?` | `UNIQUE (organization_id, company_id, external_reference)` |
+
+`invoice_cancellation` é separada de `invoice` porque o cancelamento pode chegar antes da nota.
+
+A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica registrada em `invoice_source` e gera divergência.
+
+### 2.5 Conferência (`reconciliation`)
+
+| Tabela | Colunas principais | Restrições |
+|---|---|---|
+| `invoice_order_link` 🏢 | `invoice_id`, `purchase_order_id`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, invoice_id, purchase_order_id)` |
+| `invoice_item_link` 🏢 | `invoice_item_id`, `purchase_order_item_id`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, invoice_item_id) WHERE NOT rejected` |
+| `payment_link` 🏢 | `payment_id`, `invoice_id`, `allocated_amount`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, payment_id, invoice_id)` |
+| `rule_setting` 🏢 | `rule_code`, `enabled`, `severity`, `parameters jsonb`, `version` | `UNIQUE (organization_id, rule_code)` |
+| `reconciliation_run` 🏢 | `company_id`, `trigger`, `document_id?`, `started_at`, `finished_at`, `settings_snapshot jsonb`, `opened_count`, `resolved_count` | |
+| `finding` 🏢 | `company_id?`, `rule_code`, `severity`, `status`, `fingerprint`, `values_hash`, `invoice_id?`, `purchase_order_id?`, `payment_id?`, `document_id?`, `expected_value`, `actual_value`, `details jsonb`, `first_run_id`, `last_run_id`, `resolved_at?`, `version` | `UNIQUE (organization_id, fingerprint)` |
+| `finding_event` 🏢 | `finding_id`, `action`, `actor_user_id?`, `comment`, `occurred_at` | |
+
+- `match_method`: `ORDER_REFERENCE`, `GTIN`, `SUPPLIER_CODE`, `ACCESS_KEY`, `INVOICE_NUMBER`, `MANUAL`.
+- `finding.status`: `OPEN`, `ACKNOWLEDGED`, `DISMISSED`, `RESOLVED`.
+- Um vínculo rejeitado permanece na tabela para o automático não recriá-lo.
+- `settings_snapshot` permite explicar por que uma divergência surgiu com a configuração da época.
+
+### 2.6 Auditoria
+
+`audit_log` 🏢: `actor_user_id?`, `action`, `entity_type`, `entity_id`, `metadata jsonb`, `ip_address`, `occurred_at`. Somente inserção: o usuário de aplicação não recebe `UPDATE` nem `DELETE`. Aqui `organization_id` pode ser nulo (ex.: tentativa de login com e-mail inexistente).
+
+## 3. Relacionamentos
+
+| Relação | Cardinalidade | Observação |
+|---|---|---|
+| organização ↔ usuário | N:N via `membership` | Perfil pertence ao vínculo |
+| organização → empresa, fornecedor, documento | 1:N | Fronteira de isolamento |
+| documento → job | 1:N | Um por tentativa de ciclo (reprocessamentos) |
+| documento ↔ nota | N:N via `invoice_source` | Reenvios da mesma chave |
+| documento (CSV) → pedidos / pagamentos | 1:N | Último arquivo importado fica em `source_document_id` |
+| nota → itens, parcelas | 1:N | |
+| pedido → itens | 1:N | |
+| nota ↔ pedido | N:N via `invoice_order_link` | Itens da mesma nota podem citar pedidos diferentes |
+| item de pedido → itens de nota | 1:N via `invoice_item_link` | Entregas parciais |
+| item de nota → item de pedido | 0..1 | Item que agrupa dois pedidos fica para o pós-MVP |
+| pagamento ↔ nota | N:N via `payment_link` | Parcelas e pagamentos agrupados |
+
+No CSV de pagamentos, cada linha refere uma nota e tem sua própria `external_reference`; um pagamento que quita várias notas vira várias linhas.
+
+## 4. Índices iniciais
+
+Além das constraints: `(organization_id, status, created_at)` em `document`; `(organization_id, company_id, business_partner_id, issued_at)` em `invoice`; `(organization_id, business_partner_id, series, number)` em `invoice`; `(organization_id, business_partner_id, payment_date, amount)` em `payment`; `(organization_id, status, severity)` em `finding`; e um índice para cada FK. Demais índices, só a partir de medição com `EXPLAIN`.
+
+## 5. Normalização
+
+| Dado | Regra |
+|---|---|
+| CNPJ | Remover pontuação, maiúsculas, `^[A-Z0-9]{12}[0-9]{2}$`, validar dígito verificador. **Sempre texto** |
+| Chave de acesso | 44 posições, `^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$`, validar dígito verificador |
+| CPF | 11 dígitos, validar dígito verificador |
+| Datas | XML com fuso → `timestamptz`; CSV aceita `dd/MM/yyyy` ou `yyyy-MM-dd` |
+| Números | CSV com vírgula decimal, sem separador de milhar |
+| Unidades | Maiúsculas, sem espaços, tabela de sinônimos (`UN`, `UND`, `UNID` → `UN`). Sem conversão entre unidades no MVP |
+| GTIN | `SEM GTIN` e vazio → `null` |
+| Texto | `trim`, espaços colapsados; original preservado no arquivo |
+| Número do pedido | `trim`, maiúsculas, zeros à esquerda preservados |
+
+### CNPJ alfanumérico
+Desde julho de 2026 a NF-e aceita CNPJ com letras ([NT 2026.004](https://blog.tecnospeed.com.br/layout-cnpj-alfanumerico/)). O dígito verificador mantém o módulo 11, usando `código ASCII − 48` como valor de cada caractere; o mesmo vale para a chave de acesso. Uma coluna numérica ou uma validação "só dígitos" já nasce quebrada. O exemplo `12.ABC.345/01DE-35` entra nos testes.
+
+## 6. Modelos CSV
+
+UTF-8 (com ou sem BOM; Windows-1252 como alternativa, pois é o padrão do Excel no Brasil), separador `;`, primeira linha com cabeçalho.
+
+**Pedidos** (uma linha por item; linhas com o mesmo CNPJ da empresa e número formam um pedido):
+```
+company_cnpj;order_number;supplier_cnpj;supplier_name;issue_date;expected_delivery_date;line_number;item_code;gtin;description;unit;quantity;unit_price
+```
+
+**Pagamentos:**
+```
+company_cnpj;external_reference;supplier_cnpj;payment_date;amount;invoice_access_key;invoice_number
+```
+
+`expected_delivery_date`, `gtin`, `invoice_access_key` e `invoice_number` são opcionais. O total do pedido é calculado a partir dos itens.

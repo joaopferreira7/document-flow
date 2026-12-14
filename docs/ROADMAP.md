@@ -1,0 +1,98 @@
+# DocumentFlow — Roadmap
+
+> Cada fase termina com software funcionando, testes verdes e documentação atualizada. Uma fase só começa depois da anterior validada.
+
+## Antes da Fase 0
+
+- [x] D1 a D3 aprovadas em 14/12/2026
+- [x] D4 a D9 adotadas como recomendadas ao iniciar a Fase 0, em 14/12/2026
+
+## Fase 0 — Fundação
+
+- [ ] Repositório Git e GitHub (`.gitignore` e README prontos)
+- [x] Esqueleto Spring Boot com Maven Wrapper e os pacotes dos módulos
+- [x] `compose.yaml` (PostgreSQL, RabbitMQ), `Dockerfile`, profiles e `.env.example`
+- [x] Flyway com usuários de migração e de aplicação separados, com teste provando que a aplicação não altera a estrutura
+- [x] `ProblemDetail`, logs JSON, `correlationId`, Actuator, OpenAPI
+- [x] Workflow de CI escrito; teste de fronteiras entre módulos; Testcontainers funcionando (CI roda quando o repositório for para o GitHub)
+- [x] Compatibilidade confirmada com o Boot 4.2.0: Spring Modulith 2.2.0, Testcontainers 2.0.5, springdoc-openapi 3.3.0
+- [ ] Confirmar o comportamento do `@TenantId` quando não há tenant definido (relay, agendador, `iam`). Movido para o início da Fase 1, junto da primeira entidade com tenant
+
+**Pronto quando:** clone limpo + `./mvnw verify` passa; `docker compose --profile full up` responde em `/actuator/health`. Os dois passaram localmente em 14/12/2026; o teste a partir de um clone limpo fica para quando o repositório existir.
+
+## Fase 1 — Acesso e organizações
+
+- [ ] Cadastro, login, refresh com rotação, logout, limite de tentativas
+- [ ] Perfis, convites, gestão de membros, troca de organização
+- [ ] Contexto de tenant e `@TenantId`; empresas com validação de CNPJ alfanumérico
+- [ ] Auditoria básica
+
+**Pronto quando:** a matriz de perfis e o isolamento entre duas organizações estão cobertos por testes.
+
+## Fase 2 — Documentos
+
+- [ ] Upload com as validações de segurança, `FileStorage` local, SHA-256
+- [ ] Estados, histórico, listagem, download
+
+**Pronto quando:** arquivos hostis (tipo falso, grande demais, nome malicioso) são recusados em teste. Documentos ficam em `QUEUED` até a próxima fase.
+
+## Fase 3 — Pipeline assíncrono
+
+- [ ] `processing_job`, relay, RabbitMQ, posse do job
+- [ ] Classificação de falhas, tentativas, recuperação, reprocessamento
+- [ ] Métricas de fila; parser provisório de teste
+
+**Pronto quando:** testes derrubam o broker e o worker no meio do processamento e nenhum job se perde nem é aplicado duas vezes.
+
+## Fase 4 — NF-e XML
+
+- [ ] Parser seguro, validações, normalização, CNPJ alfanumérico
+- [ ] Fornecedores automáticos, notas, itens, parcelas, reenvios e cancelamento
+- [ ] Fixtures sintéticas
+
+**Pronto quando:** XMLs válidos viram registros corretos; inválidos viram `REJECTED` com motivo; XXE é bloqueado.
+
+## Fase 5 — Pedidos e pagamentos
+
+- [ ] Importação CSV com relatório de erros e modelos para download
+- [ ] Vinculação automática e manual; de-para de itens
+
+**Pronto quando:** reimportar o mesmo arquivo ou pedido não duplica nada e preserva vínculos manuais.
+
+## Fase 6 — Motor de conferência
+
+- [ ] `ValidationRule` e o catálogo de regras, em TDD
+- [ ] Configuração por organização; fingerprint, reabertura e encerramento
+- [ ] Tratamento de divergências; conferência sob demanda e agendada
+
+**Pronto quando:** o cenário sintético com divergências plantadas é detectado por completo, sem falsos positivos. **Este é o primeiro momento em que o produto entrega valor de ponta a ponta.**
+
+## Fase 7 — Relatórios e DANFE (fecha o MVP)
+
+- [ ] Resumo e exportação CSV protegida contra injeção de fórmula
+- [ ] Chave de acesso em PDF com texto; regra `DANFE_WITHOUT_XML`
+- [ ] README com arquitetura, demonstração e dados de exemplo
+
+**Pronto quando:** os [critérios de sucesso do MVP](PRODUCT.md#54-critérios-de-sucesso-do-mvp) estão atendidos.
+
+## Fase 8 — Endurecimento (antes de dados reais)
+
+- [ ] Row-Level Security
+- [ ] ClamAV, revisão de segurança, varredura de dependências e imagem
+- [ ] Teste de carga contra os RNFs
+- [ ] Backup e restauração testados; retenção e LGPD
+- [ ] Deploy com TLS
+
+## Pós-MVP (priorizar com usuários reais)
+
+| Candidato | Gatilho |
+|---|---|
+| Front-end React + TypeScript | API estável; é o primeiro candidato |
+| Adaptador S3 | Deploy em nuvem ou segunda instância |
+| XLSX; mapeamento de colunas do CSV | Usuários não conseguem gerar o modelo |
+| NFS-e | Clientes compram serviços |
+| Extração de PDF / OCR com revisão humana | Volume relevante sem XML |
+| Integração SEFAZ (certificado A1) | Necessidade de status e download automáticos |
+| Webhooks, e-mail, integração com ERP | Demanda de integração |
+| Acesso por empresa/filial | Organizações que precisam segregar equipes |
+| Redis | Segunda instância ou lentidão medida |

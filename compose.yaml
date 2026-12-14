@@ -1,0 +1,67 @@
+# Infraestrutura de desenvolvimento:     docker compose up -d
+# Tudo em containers, com a aplicação:   docker compose --profile full up --build
+# As senhas padrão abaixo servem só para desenvolvimento. Para trocar, copie .env.example para .env.
+name: documentflow
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: documentflow
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-postgres_dev}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:-documentflow_migrator}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-documentflow_migrator_dev}
+      DB_APP_USER: ${DB_APP_USER:-documentflow_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-documentflow_app_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d documentflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-documentflow}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-documentflow_dev}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    profiles: [full]
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/documentflow
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:-documentflow_migrator}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-documentflow_migrator_dev}
+      DB_APP_USER: ${DB_APP_USER:-documentflow_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-documentflow_app_dev}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-documentflow}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-documentflow_dev}
+    ports:
+      - "8080:8080"
+    volumes:
+      - files:/var/lib/documentflow/files
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  files:

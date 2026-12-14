@@ -1,0 +1,5 @@
+# Produção e container: toda senha vem do ambiente; logs em JSON.
+logging:
+  structured:
+    format:
+      console: ecs

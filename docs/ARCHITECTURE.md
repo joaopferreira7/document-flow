@@ -1,0 +1,369 @@
+# DocumentFlow — Arquitetura
+
+> Status: **D1–D3 aprovadas em 14/12/2026**; D4–D9 adotadas como recomendadas ao iniciar a Fase 0. Versões e prazos externos conferidos em 14/12/2026.
+> Banco de dados em [DATABASE](DATABASE.md).
+
+## 1. Decisões que precisam da sua validação
+
+As três primeiras mudam o que foi pedido ou o custo do projeto e foram **aprovadas** (✅) como recomendadas.
+
+| # | Decisão | Recomendação | Alternativa |
+|---|---|---|---|
+| **D1** ✅ | Versão do Spring Boot | **4.2.x** | 3.5.x, como pedido, já sem correções gratuitas |
+| **D2** ✅ | RabbitMQ no MVP | **Sim**, apenas como transporte; o banco é a fonte da verdade | Só PostgreSQL (`SKIP LOCKED`) |
+| **D3** ✅ | Escopo de PDF | **Só a chave de acesso** de PDF com texto | Extração completa e OCR |
+| D4 | Java | 21 (como pedido) | 25, também LTS e já instalado na sua máquina |
+| D5 | Multi-tenancy | Esquema compartilhado + `@TenantId` + FKs compostas; RLS antes de dados reais | Esquema ou banco por cliente |
+| D6 | Autenticação | Implementada com Spring Security | Keycloak |
+| D7 | Redis | **Fora do MVP** | Incluir desde o início |
+| D8 | Armazenamento | Disco local atrás de uma interface; S3 depois | S3-compatível desde o início |
+| D9 | Associação usuário ↔ empresa | O membro da organização acessa todos os CNPJs dela | Restringir usuários a CNPJs específicos já no MVP |
+
+### D1 — Spring Boot 4.2 em vez de 3
+- **Contexto:** o suporte *open source* do Spring Boot 3.5, última linha 3.x, [terminou em 30/06/2026](https://www.osseva.io/eol/spring-boot-3-5). A 4.2.0 [saiu em novembro de 2026](https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now/).
+- **Por quê:** começar um projeto novo em uma versão sem correções de segurança é dívida desde o primeiro commit, e pesa mal em um portfólio.
+- **Custo:** Spring Framework 7, Spring Security 7, Hibernate 7, Jackson 3 e **JUnit 6 no lugar do JUnit 5 pedido** (mesma API Jupiter; o [Boot 4 já se baseia no JUnit 6](https://docs.spring.io/spring-boot/4.2-SNAPSHOT/reference/testing/index.html)). Muitos tutoriais ainda mostram APIs da 3.x.
+- **Bibliotecas:** springdoc-openapi 3.3.x para a 4.2 ([tabela oficial](https://springdoc.org/faq.html)). Testcontainers e Spring Modulith nas versões compatíveis, a confirmar na Fase 0.
+
+### D2 — RabbitMQ
+- **Honestamente:** no volume do MVP, uma tabela de jobs no PostgreSQL com `FOR UPDATE SKIP LOCKED` resolveria.
+- **Por que incluir mesmo assim:** entrega imediata sem *polling* agressivo, contrapressão, escala independente de workers, e integração com mensageria é um objetivo declarado do projeto.
+- **Proteção contra erro comum:** salvar no banco e publicar na fila são duas operações sem transação comum. Publicar direto no controller perde mensagens. Por isso a tabela `processing_job` funciona como *outbox* e a mensagem carrega só o `jobId` (seção 8).
+- **Se quiser cortar:** basta trocar o transporte; o resto do desenho não muda.
+
+### D3 — PDF
+PDF não tem estrutura semântica: extrair itens e valores de layouts variados é o ponto onde projetos assim costumam atolar. Na NF-e, o XML é o documento com validade fiscal; o DANFE é só sua representação impressa. A chave de acesso tem dígito verificador, então sua extração é confiável.
+
+### D4 — Java 21 ou 25
+21 é o que foi pedido e é o mais citado em vagas. O JDK 25 instalado compila para 21 (`--release 21`); os testes em CI e a imagem Docker usam 21. Trocar para 25 é uma linha no `pom.xml`, se preferir.
+
+### D5 — Multi-tenancy
+- Esquema ou banco por cliente multiplica migrações e conexões sem benefício neste estágio.
+- O risco do esquema compartilhado é **um filtro esquecido vazar dados**. Mitigações em camadas na seção 9.3.
+
+### D6 — Autenticação própria
+Keycloak é a escolha de muitas empresas e entrega SSO e MFA prontos, mas adiciona um serviço pesado e tira do projeto a demonstração de segurança. Usamos componentes padrão do Spring Security (sem filtro JWT artesanal) e mantemos o sistema como *resource server*, o que permite trocar para um provedor externo depois.
+
+### D7 — Redis
+Não há necessidade comprovada: não existe sessão no servidor, o banco é local e o limite de tentativas de login cabe em memória em uma instância. **Gatilho para incluir:** segunda instância da API (rate limit compartilhado) ou consultas de resumo comprovadamente lentas.
+
+### D8 — Armazenamento
+O repositório da edição comunitária do MinIO, escolha usual para S3 local, [foi arquivado em 2026](https://github.com/minio/minio). A aplicação depende apenas de uma interface `FileStorage`; o adaptador S3 (AWS S3, Cloudflare R2, SeaweedFS ou Garage) entra quando houver mais de uma instância ou deploy em nuvem.
+
+## 2. Visão geral
+
+**Monólito modular**: um repositório, um artefato, módulos com fronteiras verificadas. Microsserviços exigiriam transações distribuídas entre ingestão e conferência sem nenhum ganho atual.
+
+```mermaid
+flowchart LR
+    C[Cliente REST] -->|HTTPS + JWT| API
+    subgraph APP["DocumentFlow - mesma imagem"]
+        API[API REST]
+        REL[Relay de jobs]
+        W[Workers]
+    end
+    API --> DB[(PostgreSQL)]
+    API --> FS[(Arquivos)]
+    REL --> DB
+    REL -->|jobId| MQ[[RabbitMQ]]
+    MQ --> W
+    W --> DB
+    W --> FS
+```
+
+API e workers são o mesmo artefato. A propriedade `documentflow.worker.enabled` permite separá-los em instâncias diferentes sem mudar código.
+
+## 3. Stack
+
+| Camada | Escolha |
+|---|---|
+| Linguagem / build | Java 21, Maven via **Maven Wrapper** |
+| Framework | Spring Boot 4.2.x: Web MVC, Security 7, OAuth2 Resource Server, Data JPA, Validation, AMQP, Actuator |
+| Banco | PostgreSQL 18, Flyway. A 19 saiu há poucas semanas; adotar depois de algumas versões corretivas |
+| Mensageria | RabbitMQ 4 |
+| Modularidade | Spring Modulith (verificação de fronteiras e eventos internos) |
+| Parsing | StAX (XML), Apache Commons CSV, Apache PDFBox (licença Apache 2.0; iText é AGPL), Apache Tika core (detecção de tipo) |
+| Documentação | springdoc-openapi 3.3.x |
+| Testes | JUnit 6 (Jupiter, gerenciado pelo Boot; ver D1), Mockito, AssertJ, Testcontainers, Awaitility |
+| Threads | Virtual threads habilitadas na API |
+
+## 4. Módulos
+
+| Módulo | Responsabilidade | Depende de |
+|---|---|---|
+| `iam` | Usuários, organizações, membros, convites, tokens | — |
+| `registry` | Empresas, fornecedores, de-para de itens | — |
+| `document` | Upload, armazenamento, ciclo de vida do arquivo | `registry` |
+| `records` | Notas, pedidos, pagamentos | `registry` |
+| `processing` | Jobs, relay, fila, tentativas, recuperação; define a interface `JobHandler` | — |
+| `ingestion` | Parsers e orquestração da importação (um `JobHandler`) | `processing`, `document`, `records`, `registry` |
+| `reconciliation` | Vínculos, regras, divergências (outro `JobHandler`) | `processing`, `records`, `registry`, `document` |
+| `reporting` | Resumos e exportações (somente leitura) | `reconciliation`, `records`, `registry` |
+| `audit` | Trilha de auditoria | — |
+| `shared` | Contexto de tenant, erros, CNPJ, segurança comum | — |
+
+Todos podem usar `shared` e `audit`. Não há ciclos: `processing` não conhece ingestão nem conferência, só chama o `JobHandler` do tipo do job. Quando um módulo precisa avisar outro que está "acima" dele, publica um **evento** (`DocumentUploaded`, `DocumentReprocessRequested`) tratado na mesma transação para criar o job.
+
+## 5. Estrutura de pacotes
+
+Organização **por funcionalidade** e, dentro dela, por camada. Pacotes globais `controller/service/repository` fazem todo o código enxergar todo o resto.
+
+```
+document-flow/
+├── pom.xml
+├── mvnw, mvnw.cmd
+├── compose.yaml
+├── Dockerfile
+├── docs/
+└── src/
+    ├── main/
+    │   ├── java/com/documentflow/
+    │   │   ├── DocumentFlowApplication.java
+    │   │   ├── shared/            (tenant, error, security, taxid, logging, config)
+    │   │   ├── iam/
+    │   │   ├── registry/
+    │   │   ├── document/
+    │   │   │   ├── DocumentUploaded.java      ← API pública do módulo na raiz
+    │   │   │   ├── DocumentQueryService.java
+    │   │   │   ├── web/           (controllers, DTOs de request/response)
+    │   │   │   ├── application/   (casos de uso, transações)
+    │   │   │   ├── domain/        (entidades, enums, regras de estado)
+    │   │   │   ├── persistence/   (repositórios Spring Data)
+    │   │   │   └── storage/       (FileStorage e adaptadores)
+    │   │   ├── records/
+    │   │   ├── processing/        (job, relay, consumidor, recuperação)
+    │   │   ├── ingestion/
+    │   │   │   └── parser/        (nfe, csv, danfe)
+    │   │   ├── reconciliation/
+    │   │   │   ├── matching/
+    │   │   │   └── rules/
+    │   │   ├── reporting/
+    │   │   └── audit/
+    │   └── resources/
+    │       ├── application.yaml (+ -local, -prod)
+    │       └── db/migration/
+    └── test/
+        ├── java/...               (espelha main)
+        └── resources/fixtures/    (XML, CSV e PDF sintéticos)
+```
+
+Convenções:
+- Controllers não contêm regra de negócio nem acessam repositórios.
+- Entidades JPA não saem pela API; DTOs são `record`s.
+- `@Transactional` fica em `application`.
+- Interfaces só onde há mais de uma implementação ou fronteira real (`FileStorage`, `DocumentParser`, `ValidationRule`, `JobTransport`).
+
+## 6. Extensibilidade: parsers e regras
+
+```java
+interface DocumentParser {
+    boolean supports(DocumentType type);
+    ParseResult parse(InputStream content);   // dados normalizados ou lista de erros
+}
+
+interface ValidationRule {
+    RuleCode code();
+    List<FindingCandidate> evaluate(ReconciliationContext context, RuleSettings settings);
+}
+```
+
+As regras são **código Java testável**, com parâmetros no banco. Um motor de regras (Drools) ou uma linguagem própria seria complexidade sem demanda: ninguém pediu para escrever regras novas.
+
+## 7. Fluxo de processamento de documentos
+
+```mermaid
+sequenceDiagram
+    actor U as Usuário
+    participant API
+    participant FS as Arquivos
+    participant DB
+    participant R as Relay
+    participant Q as RabbitMQ
+    participant W as Worker
+
+    U->>API: POST /api/v1/documents
+    API->>API: valida tamanho, tipo real e hash
+    API->>FS: grava arquivo com chave gerada
+    API->>DB: documento QUEUED + job PENDING (1 transação)
+    API-->>U: 202 Accepted
+    R->>DB: busca jobs vencidos (SKIP LOCKED)
+    R->>Q: publica jobId (com publisher confirm)
+    Q->>W: entrega
+    W->>DB: assume o job (PENDING para RUNNING)
+    W->>FS: lê o arquivo
+    W->>W: parse, validação e normalização
+    W->>DB: grava registros + job SUCCEEDED + job de conferência
+    R->>Q: publica job de conferência
+    Q->>W: entrega
+    W->>DB: vincula, aplica regras e grava divergências
+```
+
+### Etapas
+1. **Recebimento:** valida, calcula SHA-256, grava o arquivo. Se a transação falhar, o arquivo órfão é removido por uma limpeza periódica.
+2. **Classificação:** XML pelo elemento raiz (`nfeProc`, `procEventoNFe`); CSV pelo tipo informado; PDF como DANFE.
+3. **Extração:** o parser lê o arquivo fora de transação.
+4. **Validação:** campos obrigatórios, dígitos verificadores, soma dos itens × total, NF autorizada, ambiente de produção (homologação aceita apenas em `local`/`test`).
+5. **Normalização:** ver [DATABASE §5](DATABASE.md#5-normalização).
+6. **Persistência:** *upsert* pela chave de negócio, preservando os IDs de itens para não perder vínculos manuais.
+7. **Conferência:** vinculação, depois regras.
+8. **Resultado:** divergências criadas, atualizadas ou encerradas.
+
+### Estados do documento
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED
+    QUEUED --> PROCESSING
+    PROCESSING --> PROCESSED
+    PROCESSING --> QUEUED: falha transitória
+    PROCESSING --> REJECTED: conteúdo inválido
+    PROCESSING --> FAILED: tentativas esgotadas
+    REJECTED --> QUEUED: reprocessar
+    FAILED --> QUEUED: reprocessar
+    PROCESSED --> QUEUED: reprocessar (ADMIN)
+```
+
+### Vinculação
+
+**Item da nota → item do pedido**, nesta ordem, parando no primeiro acerto:
+1. `xPed` + `nItemPed` do XML;
+2. GTIN/EAN dentro do pedido citado;
+3. de-para `código do fornecedor → código interno`;
+4. sem acerto: `ITEM_NOT_IN_ORDER`, resolvível manualmente.
+
+Os passos 2 e 3 precisam de um pedido já associado à nota (pelo `xPed` ou manualmente). **Nota sem nenhuma referência** fica em `INVOICE_WITHOUT_ORDER` até o usuário associá-la a um pedido; a partir daí os itens são casados por GTIN e de-para. Sugerir o pedido automaticamente fica para o pós-MVP.
+
+Muitos fornecedores não preenchem `xPed`/`nItemPed`, então o de-para e o vínculo manual não são opcionais. **Sem casamento aproximado por descrição no MVP:** falso vínculo é pior que vínculo ausente.
+
+**Pagamento → nota:** pela chave de acesso; depois por número da nota + CNPJ do fornecedor. Valor e data parecidos não criam vínculo automático.
+
+### Idempotência das divergências
+Cada divergência tem uma *fingerprint* (regra + chaves de negócio envolvidas) e um hash dos valores comparados:
+
+| Situação na reconferência | Efeito |
+|---|---|
+| Fingerprint nova | Cria `OPEN` |
+| Existe e os valores são iguais | Mantém o status (inclusive `DISMISSED`) |
+| Existe e os valores mudaram | Atualiza e reabre |
+| Aberta e não reproduzida | `RESOLVED` automaticamente |
+
+Conferências da mesma empresa são serializadas por *advisory lock* do PostgreSQL, evitando corrida entre workers.
+
+## 8. Processamento assíncrono
+
+- **Fonte da verdade:** tabela `processing_job`. A fila só avisa que há trabalho.
+- **Relay:** publica jobs `PENDING` com `next_attempt_at` vencido e ainda não despachados; republica se o despacho for antigo demais (cobre perda no broker).
+- **Posse:** `UPDATE ... SET status='RUNNING' WHERE id=? AND status='PENDING'`. Zero linhas significa mensagem repetida: confirma e ignora.
+- **Falha transitória** (banco, disco, timeout): volta a `PENDING` com espera de 30 s, 2 min, 10 min, 1 h; após 5 tentativas vira `DEAD` e o documento, `FAILED`.
+- **Falha permanente** (XML malformado, campo obrigatório ausente): job `FAILED`, documento `REJECTED`, sem repetição.
+- **Recuperação:** jobs `RUNNING` além do tempo limite voltam a `PENDING` (contando a tentativa).
+- **DLQ:** somente para mensagens que não podem ser interpretadas. As tentativas são controladas **em um só lugar**, o banco, sem *retry* paralelo do RabbitMQ.
+- **Ambiguidade a evitar:** `FAILED` no job é falha permanente e corresponde a `REJECTED` no documento; `DEAD` no job corresponde a `FAILED` no documento.
+
+## 9. Estratégia de segurança
+
+### 9.1 Autenticação
+- Access token JWT de 15 min, assinado com RS256; claims `sub`, `org`, `role`.
+- Refresh token opaco de 7 dias, armazenado como hash, **rotacionado a cada uso**; reutilização revoga toda a família.
+- Senhas com Argon2id (`DelegatingPasswordEncoder`, permitindo migração futura).
+- Limite de tentativas por IP e por conta e bloqueio temporário; respostas que não revelam se o e-mail existe no login.
+- Mudança de perfil vale no próximo token; desativação revoga os refresh tokens. A janela de até 15 min é aceita e documentada.
+- No MVP os tokens vão no corpo da resposta; quando o front-end React chegar, o refresh token passa a cookie `HttpOnly`, `Secure`, `SameSite`, com proteção CSRF no endpoint de renovação.
+
+### 9.2 Autorização
+RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-autenticação-usuários-e-organizações)), com `@PreAuthorize` nos casos de uso e negação por padrão. Recurso de outra organização responde **404**, não 403.
+
+### 9.3 Isolamento entre organizações
+1. O `organization_id` vem **somente do token**, nunca do request.
+2. Hibernate `@TenantId` filtra e preenche as consultas JPA.
+3. FKs compostas `(organization_id, id)` impedem referência cruzada no banco.
+4. SQL nativo ignora o `@TenantId`: cada consulta nativa filtra explicitamente e tem teste.
+5. Componentes que atuam antes de existir um tenant ou entre tenants não usam `@TenantId` e filtram explicitamente: o relay e o agendador diário (`processing_job` e lista de empresas) e o `iam` (login, convite e refresh buscam por e-mail ou hash de token). O worker define o contexto a partir do job e o limpa ao terminar.
+6. Testes automatizados tentam acessar, com o token da organização B, cada recurso da A.
+7. **Antes de receber dados reais:** Row-Level Security no PostgreSQL, com usuário de aplicação separado do dono das tabelas. Os dois usuários já são criados desde a primeira migração.
+
+### 9.4 Upload e arquivos
+| Ameaça | Controle |
+|---|---|
+| Tipo falsificado | Lista de permissão + detecção pelo conteúdo |
+| XXE e *billion laughs* | DTD e entidades externas **desabilitadas**; `DOCTYPE` rejeitado |
+| Esgotamento de recursos | XML até 2 MB; CSV até 10 MB e 10 mil linhas; PDF até 10 MB e 50 páginas; tempo limite de parsing |
+| *Path traversal* | Chave de armazenamento gerada; nome original é só metadado |
+| Execução ou XSS no download | Arquivos fora da raiz web; `Content-Disposition: attachment`; `nosniff` |
+| **Injeção de fórmula em CSV exportado** | Neutralizar células iniciadas por `=`, `+`, `-`, `@`, tab ou quebra de linha (texto, não números) |
+| Malware | ClamAV no pós-MVP, antes de aceitar usuários externos |
+
+A assinatura digital do XML **não é verificada** no MVP: o sistema não atesta autenticidade fiscal.
+
+### 9.5 Geral e LGPD
+- Segredos por variáveis de ambiente; `.env` fora do Git; chaves JWT nunca no repositório.
+- Actuator expõe apenas `health` publicamente; Swagger desligado ou autenticado em produção.
+- CORS restrito; cabeçalhos de segurança; erros sem stack trace.
+- Logs sem senhas, tokens, conteúdo de documentos ou CPF.
+- Dependabot e varredura de vulnerabilidades no CI.
+- LGPD: CPF e nomes podem aparecer em documentos; definir retenção e exclusão por organização. O prazo de guarda fiscal (referência usual: 5 anos) deve ser confirmado com um contador antes de automatizar qualquer expurgo.
+- **Nunca** versionar documentos reais como massa de teste.
+
+## 10. API
+
+Base `/api/v1`, paginação em todas as listagens, erros em `ProblemDetail`, `X-Correlation-Id` em todas as respostas.
+
+| Recurso | Endpoints principais |
+|---|---|
+| Autenticação | `POST /auth/register` · `/login` · `/refresh` · `/logout` · `/switch-organization` |
+| Membros | `GET/PATCH /members` · `GET/POST /invitations` · `POST /invitations/accept` |
+| Cadastros | `/companies` · `/suppliers` · `/suppliers/{id}/item-codes` |
+| Documentos | `POST/GET /documents` · `GET /documents/{id}` · `/content` · `/history` · `POST /documents/{id}/reprocess` |
+| Registros | `GET /invoices` · `/purchase-orders` · `/payments` · `GET /csv-templates/{type}` |
+| Vínculos | `POST/DELETE /links/invoice-orders` · `/links/invoice-items` · `/links/payments` |
+| Conferência | `GET /findings` · `GET/PATCH /findings/{id}` · `GET/PUT /rules` · `POST /reconciliations` |
+| Relatórios | `GET /reports/summary` · `/reports/findings.csv` |
+
+## 11. Estratégia de testes
+
+| Nível | O que cobre | Ferramentas |
+|---|---|---|
+| Unitário | Regras, vinculação, parsers, CNPJ, estados, tolerâncias | JUnit, AssertJ, Mockito só em fronteiras |
+| Parsers com arquivos de referência | XML, CSV, PDF válidos e hostis (XXE, encoding, CNPJ alfanumérico) | Fixtures sintéticas |
+| Persistência | Migrações, constraints, consultas | Testcontainers com PostgreSQL 18 (**sem H2**) |
+| Integração | Upload → fila → registros → divergências; retries e recuperação | Testcontainers PostgreSQL + RabbitMQ, Awaitility |
+| API e segurança | Perfis, isolamento, validações, formato de erro | MockMvc |
+| Arquitetura | Fronteiras e ciclos entre módulos | Spring Modulith, ArchUnit |
+| Carga (antes de produção) | Metas RNF-04 a 06 | k6 ou Gatling |
+
+- Regras e máquina de estados em **TDD**.
+- Cada regra tem ao menos um caso que dispara, um que não dispara e um de limite da tolerância.
+- Testes rápidos no `surefire`; integração no `failsafe` (`./mvnw verify`).
+- CI em GitHub Actions a cada push e PR; cobertura com JaCoCo.
+
+## 12. Docker e ambiente de desenvolvimento
+
+**Pré-requisitos:** Docker, Git e JDK 21 ou superior. O Maven **não** precisa ser instalado (Maven Wrapper).
+
+`compose.yaml`:
+
+| Serviço | Imagem | Observações |
+|---|---|---|
+| `postgres` | `postgres:18` | Volume em `/var/lib/postgresql` (o caminho mudou na 18); health check `pg_isready` |
+| `rabbitmq` | `rabbitmq:4-management` | Console em `localhost:15672`; health check |
+| `app` | build local | Profile `full`; espera os dois ficarem saudáveis; volume para os arquivos |
+
+- **Desenvolvimento:** infraestrutura no Docker (`docker compose up -d`) e aplicação pela IDE ou `./mvnw spring-boot:run`. O suporte a Docker Compose do Spring Boot ficou de fora: ele conectaria a aplicação com o usuário administrador do banco e esconderia a separação entre usuário de migração e de aplicação.
+- **Tudo em containers:** `docker compose --profile full up --build`.
+- **Dockerfile** em múltiplos estágios (build com JDK, execução com JRE Temurin 21), *layered jar*, usuário sem privilégios.
+- **Profiles:** `local`, `test`, `prod`. Configuração sensível só por ambiente; `.env.example` versionado.
+- Testcontainers usa as mesmas versões de imagem do Compose.
+
+## 13. Observabilidade
+
+Logs estruturados em JSON (suporte nativo do Spring Boot) com `correlationId`, `organizationId` e `jobId`, propagados da requisição ao worker. Métricas Micrometer: jobs por status, idade do job pendente mais antigo, duração por tipo de documento e tentativas. Health checks de banco, broker e armazenamento.
+
+## 14. Riscos
+
+| Risco | Mitigação |
+|---|---|
+| Fornecedores não preenchem referência de pedido (reduz muito o valor do automático) | Validar cedo com XMLs reais anonimizados; associação manual da nota ao pedido; sugestão automática como primeira evolução |
+| Falsos positivos destroem a confiança | Tolerâncias, unidades não comparáveis sinalizadas, descarte persistente |
+| Leiaute da NF-e muda (Reforma Tributária, CNPJ alfanumérico) | Parser lê só o necessário, ignora campos desconhecidos, versão do extrator registrada, reprocessamento |
+| Vazamento entre clientes | Camadas da seção 9.3 |
+| Escopo crescer | Fora do MVP listado em [PRODUCT](PRODUCT.md#53-fora-do-mvp-e-por-quê) |

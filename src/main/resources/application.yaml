@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: document-flow
+  profiles:
+    default: local
+  threads:
+    virtual:
+      enabled: true
+
+  # A aplicação usa um usuário que só lê e escreve dados.
+  # O Flyway usa outro, dono do esquema, que pode alterar a estrutura.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/documentflow}
+    username: ${DB_APP_USER:documentflow_app}
+    password: ${DB_APP_PASSWORD}
+  flyway:
+    user: ${DB_MIGRATION_USER:documentflow_migrator}
+    password: ${DB_MIGRATION_PASSWORD}
+    placeholders:
+      app_role: ${DB_APP_USER:documentflow_app}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:documentflow}
+    password: ${RABBITMQ_PASSWORD}
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "

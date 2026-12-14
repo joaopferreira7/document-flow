@@ -1,0 +1,27 @@
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ambiente e segredos
+.env
+
+# IDEs
+.idea
+*.iws
+*.iml
+*.ipr
+.vscode/
+.classpath
+.factorypath
+.project
+.settings
+.apt_generated
+.sts4-cache
+
+# ferramentas locais
+.omc/
+.claude/
+
+# landing page: originais e prévias ficam fora do repositório
+landing/review/

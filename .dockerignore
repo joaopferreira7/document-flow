@@ -1,0 +1,7 @@
+target/
+landing/
+docs/
+.git/
+.claude/
+.omc/
+.env
