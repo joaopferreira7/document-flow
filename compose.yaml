@@ -52,6 +52,10 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-documentflow}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-documentflow_dev}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+      # Ambiente de desenvolvimento: sem chaves no .env, gera um par na memória a cada início.
+      DOCUMENTFLOW_SECURITY_JWT_ALLOW_EPHEMERAL_KEY: ${JWT_ALLOW_EPHEMERAL_KEY:-true}
     ports:
       - "8080:8080"
     volumes:

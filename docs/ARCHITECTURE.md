@@ -264,10 +264,12 @@ Conferências da mesma empresa são serializadas por *advisory lock* do PostgreS
 
 ### 9.1 Autenticação
 - Access token JWT de 15 min, assinado com RS256; claims `sub`, `org`, `role`.
-- Refresh token opaco de 7 dias, armazenado como hash, **rotacionado a cada uso**; reutilização revoga toda a família.
+- Refresh token opaco de 7 dias, armazenado como hash, **rotacionado a cada uso**; reutilização de um token já trocado revoga toda a família. Token revogado por logout é só inválido.
+- Chaves RS256 em PEM, vindas do ambiente (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`). Sem elas a aplicação não sobe, a menos que `documentflow.security.jwt.allow-ephemeral-key` esteja ligado: aí gera um par na memória, que some a cada reinício. Isso vale no perfil local, nos testes e no `compose.yaml` de desenvolvimento; em produção fica desligado.
 - Senhas com Argon2id (`DelegatingPasswordEncoder`, permitindo migração futura).
-- Limite de tentativas por IP e por conta e bloqueio temporário; respostas que não revelam se o e-mail existe no login.
-- Mudança de perfil vale no próximo token; desativação revoga os refresh tokens. A janela de até 15 min é aceita e documentada.
+- Limite de tentativas por IP e por conta e bloqueio temporário (5 erros seguidos bloqueiam a conta por 15 min; 30 falhas por IP em 15 min geram 429). E-mail inexistente, senha errada e conta bloqueada recebem a mesma resposta, e o e-mail inexistente também passa por uma verificação Argon2 para o tempo de resposta não denunciar a diferença.
+- Mudança de perfil vale no próximo token; desativação revoga os refresh tokens. A janela de até 15 min é aceita e documentada, com uma exceção: quem altera membros e convites tem o vínculo e o perfil conferidos no banco a cada chamada, para que um token antigo não sirva para desfazer a própria desativação ou rebaixamento.
+- O limite por IP usa o endereço da conexão. Atrás de um proxy reverso, ligar `server.forward-headers-strategy` (e confiar só no proxy), senão todos os clientes viram um IP só.
 - No MVP os tokens vão no corpo da resposta; quando o front-end React chegar, o refresh token passa a cookie `HttpOnly`, `Secure`, `SameSite`, com proteção CSRF no endpoint de renovação.
 
 ### 9.2 Autorização
@@ -278,7 +280,8 @@ RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-au
 2. Hibernate `@TenantId` filtra e preenche as consultas JPA.
 3. FKs compostas `(organization_id, id)` impedem referência cruzada no banco.
 4. SQL nativo ignora o `@TenantId`: cada consulta nativa filtra explicitamente e tem teste.
-5. Componentes que atuam antes de existir um tenant ou entre tenants não usam `@TenantId` e filtram explicitamente: o relay e o agendador diário (`processing_job` e lista de empresas) e o `iam` (login, convite e refresh buscam por e-mail ou hash de token). O worker define o contexto a partir do job e o limpa ao terminar.
+5. Componentes que atuam antes de existir um tenant ou entre tenants filtram explicitamente: o relay e o agendador diário (`processing_job` e lista de empresas) e o `iam` (login, convite e refresh buscam por e-mail ou hash de token). No `iam` isso é um escopo de sistema declarado no código (`TenantContext.callAsSystem`), aberto **antes** da transação, porque o Hibernate fixa a organização ao abrir a sessão. O worker define o contexto a partir do job e o limpa ao terminar.
+   Sem organização no contexto, o filtro usa uma organização que não existe: nenhuma linha é lida e a gravação de entidade com organização é recusada. O padrão é falhar fechado.
 6. Testes automatizados tentam acessar, com o token da organização B, cada recurso da A.
 7. **Antes de receber dados reais:** Row-Level Security no PostgreSQL, com usuário de aplicação separado do dono das tabelas. Os dois usuários já são criados desde a primeira migração.
 

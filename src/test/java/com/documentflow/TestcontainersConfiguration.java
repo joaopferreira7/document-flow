@@ -34,6 +34,7 @@ public class TestcontainersConfiguration {
             registry.add("spring.flyway.user", () -> MIGRATOR_USER);
             registry.add("spring.flyway.password", () -> MIGRATOR_PASSWORD);
             registry.add("spring.flyway.placeholders.app_role", () -> APP_USER);
+            registry.add("documentflow.security.jwt.allow-ephemeral-key", () -> "true");
         };
     }
 

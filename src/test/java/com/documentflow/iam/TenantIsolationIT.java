@@ -1,0 +1,113 @@
+package com.documentflow.iam;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.documentflow.registry.domain.Company;
+import com.documentflow.registry.persistence.CompanyRepository;
+import com.documentflow.shared.taxid.Cnpj;
+import com.documentflow.shared.tenant.TenantContext;
+import com.documentflow.support.ApiIntegrationTest;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Duas organizações, cada uma com seus dados. Nenhuma chamada da A enxerga ou altera algo da B:
+ * recurso alheio responde 404, como se não existisse.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class TenantIsolationIT extends ApiIntegrationTest {
+
+    @Autowired
+    CompanyRepository companies;
+    @Autowired
+    TransactionTemplate tx;
+
+    private Session a;
+    private Session b;
+    private String companyOfB;
+    private String memberOfB;
+
+    @BeforeAll
+    void twoOrganizations() throws Exception {
+        a = register("Organização A");
+        b = register("Organização B");
+        addMember(b, "ANALYST");
+        companyOfB = companyIdOf(b);
+        memberOfB = membershipIdOf(b, b.email());
+    }
+
+    @Test
+    void listsShowOnlyTheCallersOrganization() throws Exception {
+        mvc.perform(as(a, get("/api/v1/members")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].email").value(a.email()));
+        mvc.perform(as(a, get("/api/v1/companies")))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(as(a, get("/api/v1/invitations")))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void readingAnotherOrganizationsCompanyByIdIsNotFound() throws Exception {
+        mvc.perform(as(a, get("/api/v1/companies/" + companyOfB))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void changingAnotherOrganizationsDataByIdIsNotFound() throws Exception {
+        mvc.perform(as(a, patchJson("/api/v1/companies/" + companyOfB, "{\"legalName\": \"Invadida\"}")))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(a, patchJson("/api/v1/members/" + memberOfB, "{\"status\": \"DISABLED\"}")))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(as(b, get("/api/v1/companies/" + companyOfB)))
+                .andExpect(jsonPath("$.legalName").value("Organização B Ltda"));
+    }
+
+    @Test
+    void switchingToAnOrganizationYouDoNotBelongToIsNotFound() throws Exception {
+        mvc.perform(json(as(a, post("/api/v1/auth/switch-organization")),
+                        "{\"organizationId\": \"%s\"}".formatted(b.organizationId())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void sameCnpjMayExistInDifferentOrganizations() throws Exception {
+        mvc.perform(as(a, get("/api/v1/companies")))
+                .andExpect(jsonPath("$.content[0].taxId").value(CNPJ));
+        mvc.perform(as(b, get("/api/v1/companies")))
+                .andExpect(jsonPath("$.content[0].taxId").value(CNPJ));
+        mvc.perform(json(as(a, post("/api/v1/companies")),
+                        "{\"taxId\": \"%s\", \"legalName\": \"Repetida\"}".formatted(CNPJ)))
+                .andExpect(status().isConflict());
+    }
+
+    /** ARCHITECTURE 9.3: sem organização no contexto, nada é lido e nada é gravado. */
+    @Test
+    void withoutAnOrganizationInContextNothingIsReadOrWritten() {
+        UUID orgB = UUID.fromString(b.organizationId());
+
+        Long visible = tx.execute(s -> companies.count());
+        assertThat(visible).isZero();
+        Optional<Company> byId = tx.execute(s -> companies.findById(UUID.fromString(companyOfB)));
+        assertThat(byId).isEmpty();
+
+        assertThatThrownBy(() -> tx.execute(s ->
+                companies.saveAndFlush(new Company(orgB, Cnpj.parse(CNPJ_ALPHANUMERIC), "Sem contexto", null))))
+                .hasMessageContaining("tenant");
+
+        // com a organização explícita (como faz um worker), a mesma leitura funciona
+        Long inB = TenantContext.callAs(orgB, () -> tx.execute(s -> companies.count()));
+        assertThat(inB).isEqualTo(1);
+    }
+}

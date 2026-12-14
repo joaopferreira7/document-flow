@@ -16,18 +16,18 @@
 - [x] `ProblemDetail`, logs JSON, `correlationId`, Actuator, OpenAPI
 - [x] CI no GitHub Actions; teste de fronteiras entre módulos; Testcontainers funcionando
 - [x] Compatibilidade confirmada com o Boot 4.2.0: Spring Modulith 2.2.0, Testcontainers 2.0.5, springdoc-openapi 3.3.0
-- [ ] Confirmar o comportamento do `@TenantId` quando não há tenant definido (relay, agendador, `iam`). Movido para o início da Fase 1, junto da primeira entidade com tenant
+- [x] Confirmar o comportamento do `@TenantId` quando não há tenant definido (relay, agendador, `iam`). Feito na Fase 1: sem organização no contexto, nada é lido e a gravação é recusada
 
 **Pronto quando:** clone limpo + `./mvnw verify` passa; `docker compose --profile full up` responde em `/actuator/health`. Os dois passaram em 14/12/2026, localmente e no GitHub Actions a partir de um clone limpo.
 
 ## Fase 1 — Acesso e organizações
 
-- [ ] Cadastro, login, refresh com rotação, logout, limite de tentativas
-- [ ] Perfis, convites, gestão de membros, troca de organização
-- [ ] Contexto de tenant e `@TenantId`; empresas com validação de CNPJ alfanumérico
-- [ ] Auditoria básica
+- [x] Cadastro, login, refresh com rotação, logout, limite de tentativas
+- [x] Perfis, convites, gestão de membros, troca de organização
+- [x] Contexto de tenant e `@TenantId`; empresas com validação de CNPJ alfanumérico
+- [x] Auditoria básica
 
-**Pronto quando:** a matriz de perfis e o isolamento entre duas organizações estão cobertos por testes.
+**Pronto quando:** a matriz de perfis e o isolamento entre duas organizações estão cobertos por testes. Passou localmente em 14/12/2026: `RoleMatrixIT` cruza os 4 perfis com os 8 endpoints protegidos e verifica que todo endpoint declara quem pode chamá-lo; `TenantIsolationIT` tenta ler e alterar, pelo id, dados de outra organização e recebe 404.
 
 ## Fase 2 — Documentos
 
