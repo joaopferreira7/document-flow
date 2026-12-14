@@ -1,5 +1,7 @@
 # DocumentFlow
 
+[![CI](https://github.com/joaopferreira7/document-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/joaopferreira7/document-flow/actions/workflows/ci.yml)
+
 Back-end que confere nota fiscal, pedido de compra e pagamento e aponta o que não bate: preço acima do pedido, CNPJ trocado, nota paga duas vezes.
 
 Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fases com critério de pronto.
@@ -15,7 +17,7 @@ O que já existe:
 - Erros em ProblemDetail (RFC 9457), com `X-Correlation-Id` em toda resposta e nos logs
 - API fechada por padrão: só health, info e a documentação são públicos
 - Logs em JSON no perfil `prod`; OpenAPI em `/swagger-ui.html`
-- Testes de integração com Testcontainers; workflow de CI pronto para o GitHub Actions, que roda quando o repositório for publicado
+- Testes de integração com Testcontainers, rodando no GitHub Actions a cada push
 
 ## Como rodar
 
