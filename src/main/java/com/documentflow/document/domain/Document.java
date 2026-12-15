@@ -1,5 +1,6 @@
 package com.documentflow.document.domain;
 
+import com.documentflow.document.DocumentType;
 import com.documentflow.shared.persistence.TenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -66,6 +67,15 @@ public class Document extends TenantEntity {
         this.sizeBytes = sizeBytes;
         this.sha256 = sha256;
         this.storageKey = storageKey;
+    }
+
+    /** Só as transições do diagrama (docs/ARCHITECTURE.md, seção 7). */
+    public void moveTo(DocumentStatus next, String reason) {
+        if (!status.canMoveTo(next)) {
+            throw new IllegalStateException("Transição inválida: " + status + " -> " + next);
+        }
+        this.status = next;
+        this.statusReason = reason;
     }
 
     public UUID getCompanyId() {

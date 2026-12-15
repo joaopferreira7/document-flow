@@ -1,4 +1,4 @@
-package com.documentflow.document.domain;
+package com.documentflow.document;
 
 public enum DocumentType {
     NFE, NFE_CANCELLATION, PURCHASE_ORDER_CSV, PAYMENT_CSV, DANFE_PDF;

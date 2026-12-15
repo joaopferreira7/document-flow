@@ -3,7 +3,7 @@ package com.documentflow.document.web;
 import com.documentflow.document.application.DocumentService;
 import com.documentflow.document.application.DocumentView;
 import com.documentflow.document.domain.DocumentStatus;
-import com.documentflow.document.domain.DocumentType;
+import com.documentflow.document.DocumentType;
 import com.documentflow.shared.security.Authz;
 import com.documentflow.shared.web.PageResponse;
 import java.net.URI;
@@ -71,6 +71,13 @@ class DocumentController {
     PageResponse<DocumentService.StatusChangeView> history(@PathVariable UUID id,
             @PageableDefault(size = 20) Pageable pageable) {
         return documents.history(id, pageable);
+    }
+
+    /** 202: o documento voltou para a fila. */
+    @PostMapping("/{id}/reprocess")
+    @PreAuthorize(Authz.OPERATOR)
+    ResponseEntity<DocumentView> reprocess(@PathVariable UUID id) {
+        return ResponseEntity.accepted().body(documents.reprocess(id));
     }
 
     /** Sempre como anexo: o navegador não abre o conteúdo enviado por terceiros. */

@@ -251,7 +251,14 @@ Conferências da mesma empresa são serializadas por *advisory lock* do PostgreS
 
 ## 8. Processamento assíncrono
 
-- **Fonte da verdade:** tabela `processing_job`. A fila só avisa que há trabalho.
+- **Fonte da verdade:** tabela `processing_job`. A fila só avisa que há trabalho; a mensagem é o id do job.
+- **Criação:** `document` publica `DocumentUploaded` ou `DocumentReprocessRequested` e `ingestion` cria o job na mesma transação.
+- **Desfecho:** cada posse tem um identificador próprio; o resultado só é gravado por quem ainda é dono, na mesma transação que encerra o job. É isso que impede a aplicação em dobro quando um worker lento volta depois da recuperação.
+- **Tempos:** relay a cada 2 s; reaviso após 5 min sem posse; job preso após 5 min. Todos configuráveis em `documentflow.processing.*`.
+- **Filas:** `documentflow.jobs` e `documentflow.jobs.dead`, duráveis e do tipo *quorum*. O aviso só conta como entregue com *publisher confirm*.
+- **Métricas:** `documentflow.jobs{status}` e `documentflow.jobs.oldest.pending.age`, no Micrometer (ainda não expostas por HTTP).
+- **Passo atual da importação:** relê o arquivo e confere tamanho e SHA-256. `PROCESSED` significa "arquivo íntegro"; a extração chega na Fase 4.
+- **Limpeza:** a cada hora, apaga arquivos sem documento e temporários de envio com mais de 1 h.
 - **Relay:** publica jobs `PENDING` com `next_attempt_at` vencido e ainda não despachados; republica se o despacho for antigo demais (cobre perda no broker).
 - **Posse:** `UPDATE ... SET status='RUNNING' WHERE id=? AND status='PENDING'`. Zero linhas significa mensagem repetida: confirma e ignora.
 - **Falha transitória** (banco, disco, timeout): volta a `PENDING` com espera de 30 s, 2 min, 10 min, 1 h; após 5 tentativas vira `DEAD` e o documento, `FAILED`.

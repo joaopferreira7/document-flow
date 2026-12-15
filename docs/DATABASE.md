@@ -80,7 +80,10 @@ erDiagram
 - `processing_job.job_type`: `INGESTION`, `RECONCILIATION`.
 - `processing_job.status`: `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `DEAD`.
 - Índice único parcial: um único job de ingestão ativo por documento (`WHERE job_type='INGESTION' AND status IN ('PENDING','RUNNING')`).
-- Índice para o relay: `(next_attempt_at) WHERE status='PENDING'`.
+- Índice para o relay: `(next_attempt_at) WHERE status='PENDING'`; para a recuperação: `(locked_at) WHERE status='RUNNING'`.
+- `processing_job` é acessada por SQL direto, sem o filtro automático do Hibernate: relay e recuperação atravessam organizações, e o worker assume a organização do job antes de tocar nos dados.
+- `document_status_history.seq` (identidade) define a ordem do histórico. O horário não serve: o relógio do sistema anda em degraus e duas mudanças rápidas podem empatar.
+- `document.storage_key` é única; a limpeza de órfãos procura por ela.
 
 ### 2.4 Registros (`records`)
 

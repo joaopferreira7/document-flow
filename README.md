@@ -8,7 +8,7 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**Fase 2, Documentos.** Dá para cadastrar a organização, convidar pessoas, cadastrar os CNPJs e enviar XML, CSV ou PDF, que ficam guardados aguardando processamento. A próxima fase é o pipeline assíncrono. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
+**Fase 3, Pipeline assíncrono.** Os arquivos enviados entram numa fila e são processados em segundo plano, com novas tentativas e recuperação de falhas. Por enquanto o processamento só confere que o arquivo está íntegro: a leitura da NF-e é a próxima fase. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 O que já existe:
 
@@ -19,6 +19,7 @@ O que já existe:
 - Senhas com Argon2id, bloqueio temporário de conta e limite por IP; trilha de auditoria que a aplicação só consegue inserir
 - Upload tratado como entrada hostil: tipo detectado pelo conteúdo, XML sem DTD, limite por tipo, nome com caminho recusado, o mesmo arquivo não entra duas vezes; download sempre como anexo
 - Histórico de estados do documento, listagem com filtros e paginação
+- Fila com o banco como fonte da verdade: nada se perde com o broker fora do ar, e um resultado atrasado de um worker que perdeu o job é descartado. Há testes que derrubam o RabbitMQ e travam um worker de propósito
 - Monólito modular com os pacotes de cada módulo e um teste que falha se um módulo usar o interior de outro (Spring Modulith)
 - PostgreSQL 18 com Flyway e **dois usuários**: o Flyway altera a estrutura; a aplicação só lê e escreve dados. Um teste prova que a aplicação não consegue criar tabela
 - Erros em ProblemDetail (RFC 9457), com `X-Correlation-Id` em toda resposta e nos logs
@@ -59,6 +60,10 @@ curl localhost:8080/api/v1/companies -H "Authorization: Bearer $ACCESS_TOKEN"
 
 # envia um documento (para CSV, acrescente ?type=PURCHASE_ORDER_CSV ou PAYMENT_CSV)
 curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" -F file=@nota.xml
+
+# em instantes o documento aparece como PROCESSED; para processar de novo:
+curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN"
+curl -X POST localhost:8080/api/v1/documents/$DOCUMENT_ID/reprocess -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 Sem chaves JWT no `.env`, o compose gera um par na memória a cada início (os tokens deixam de valer quando a aplicação reinicia). Em produção, defina `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY`; o `.env.example` mostra como gerar.

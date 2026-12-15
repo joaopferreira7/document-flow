@@ -1,10 +1,11 @@
 package com.documentflow.document.application;
 
 import com.documentflow.audit.AuditLog;
+import com.documentflow.document.DocumentReprocessRequested;
+import com.documentflow.document.DocumentUploaded;
 import com.documentflow.document.domain.Document;
 import com.documentflow.document.domain.DocumentStatus;
-import com.documentflow.document.domain.DocumentType;
-import com.documentflow.document.domain.StatusChange;
+import com.documentflow.document.DocumentType;
 import com.documentflow.document.persistence.DocumentRepository;
 import com.documentflow.document.persistence.StatusChangeRepository;
 import com.documentflow.document.storage.FileStorage;
@@ -18,7 +19,6 @@ import jakarta.persistence.criteria.Predicate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -49,21 +50,24 @@ public class DocumentService {
 
     private final DocumentRepository documents;
     private final StatusChangeRepository history;
+    private final StatusRecorder statusRecorder;
     private final FileStorage storage;
     private final FileInspector inspector;
     private final AuditLog audit;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
-    private final Clock clock;
 
-    DocumentService(DocumentRepository documents, StatusChangeRepository history, FileStorage storage,
-            FileInspector inspector, AuditLog audit, TransactionTemplate tx, Clock clock) {
+    DocumentService(DocumentRepository documents, StatusChangeRepository history, StatusRecorder statusRecorder,
+            FileStorage storage, FileInspector inspector, AuditLog audit, ApplicationEventPublisher events,
+            TransactionTemplate tx) {
         this.documents = documents;
         this.history = history;
+        this.statusRecorder = statusRecorder;
         this.storage = storage;
         this.inspector = inspector;
         this.audit = audit;
+        this.events = events;
         this.tx = tx;
-        this.clock = clock;
     }
 
     public record Filter(DocumentStatus status, DocumentType type, UUID companyId, LocalDate from, LocalDate to) {
@@ -118,12 +122,33 @@ public class DocumentService {
     private DocumentView save(Document document) {
         return tx.execute(status -> {
             documents.save(document);
-            history.save(new StatusChange(document.getOrganizationId(), document.getId(), null, document.getStatus(),
-                    null, document.getUploadedBy(), clock.instant()));
+            statusRecorder.record(document, null, null, document.getUploadedBy());
             audit.record("DOCUMENT_UPLOADED", "document", document.getId(),
                     Map.of("type", document.getType().name(), "sizeBytes", String.valueOf(document.getSizeBytes())));
+            events.publishEvent(new DocumentUploaded(document.getOrganizationId(), document.getId()));
             return DocumentView.of(document);
         });
+    }
+
+    /**
+     * UC-06: volta o documento para a fila. Falhas e rejeitados podem ser reenviados por quem envia;
+     * um já processado, só por OWNER ou ADMIN. Dois pedidos simultâneos: um deles recebe 409.
+     */
+    @Transactional
+    public DocumentView reprocess(UUID id) {
+        CurrentUser me = CurrentUser.get();
+        Document document = find(id);
+        if (document.getStatus() == DocumentStatus.PROCESSED && !"OWNER".equals(me.role())
+                && !"ADMIN".equals(me.role())) {
+            throw ApiException.forbidden("Só OWNER ou ADMIN reprocessa um documento já processado.");
+        }
+        if (!document.getStatus().canMoveTo(DocumentStatus.QUEUED) || document.getStatus() == DocumentStatus.PROCESSING) {
+            throw ApiException.conflict("O documento já está na fila ou em processamento.");
+        }
+        statusRecorder.move(document, DocumentStatus.QUEUED, "Reprocessamento solicitado.", me.userId());
+        audit.record("DOCUMENT_REPROCESS_REQUESTED", "document", document.getId(), Map.of());
+        events.publishEvent(new DocumentReprocessRequested(document.getOrganizationId(), document.getId()));
+        return DocumentView.of(document);
     }
 
     private void refuseDuplicate(String sha256) {
@@ -152,7 +177,7 @@ public class DocumentService {
     public PageResponse<StatusChangeView> history(UUID id, Pageable pageable) {
         find(id);
         Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by("occurredAt", "id"));
+                Sort.by("seq"));
         return PageResponse.of(history.findByDocumentId(id, page), c -> new StatusChangeView(c.getFromStatus(),
                 c.getToStatus(), c.getReason(), c.getActorUserId(), c.getOccurredAt()));
     }

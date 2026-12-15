@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 /** Base dos testes de API: aplicação inteira, Postgres e RabbitMQ reais (Testcontainers). */
-@SpringBootTest
+@SpringBootTest(properties = "documentflow.scheduling.enabled=false")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class ApiIntegrationTest {

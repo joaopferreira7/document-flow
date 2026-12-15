@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.documentflow.document.application.FileInspector;
-import com.documentflow.document.domain.DocumentType;
+import com.documentflow.document.DocumentType;
 import com.documentflow.shared.error.ApiException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

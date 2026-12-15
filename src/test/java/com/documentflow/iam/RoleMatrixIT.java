@@ -11,6 +11,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -42,6 +44,8 @@ class RoleMatrixIT extends ApiIntegrationTest {
     private String companyId;
     private String viewerMembershipId;
     private String documentId;
+    @Autowired
+    private JdbcClient jdbc;
 
     @BeforeAll
     void createOneMemberPerRole() throws Exception {
@@ -71,7 +75,8 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 new Endpoint("GET /documents", ALL),
                 new Endpoint("GET /documents/{id}", ALL),
                 new Endpoint("GET /documents/{id}/history", ALL),
-                new Endpoint("GET /documents/{id}/content", ALL));
+                new Endpoint("GET /documents/{id}/content", ALL),
+                new Endpoint("POST /documents/{id}/reprocess", OPERATORS));
         return endpoints.stream().flatMap(e -> ALL.stream().sorted()
                 .map(role -> Arguments.of(e.name(), role, e.allowed().contains(role))));
     }
@@ -80,6 +85,9 @@ class RoleMatrixIT extends ApiIntegrationTest {
     @MethodSource("matrix")
     void eachRoleReachesOnlyWhatTheMatrixAllows(String endpoint, String role, boolean allowed) throws Exception {
         Session session = sessions.get(role);
+        if (endpoint.equals("POST /documents/{id}/reprocess")) {
+            rejectedDocument();
+        }
         var result = endpoint.equals("POST /documents")
                 ? upload(session, "nota.xml", nfeXml(), null)
                 : mvc.perform(as(session, request(endpoint)));
@@ -90,6 +98,14 @@ class RoleMatrixIT extends ApiIntegrationTest {
         } else {
             assertThat(statusCode).as("%s como %s", endpoint, role).isEqualTo(403);
         }
+    }
+
+    /** Um documento que pode ser reprocessado, criado na hora porque o pedido muda o estado dele. */
+    private void rejectedDocument() throws Exception {
+        documentId = uploadOk(sessions.get("OWNER"), nfeXml());
+        UUID id = UUID.fromString(documentId);
+        jdbc.sql("UPDATE processing_job SET status = 'FAILED' WHERE document_id = :id").param("id", id).update();
+        jdbc.sql("UPDATE document SET status = 'REJECTED' WHERE id = :id").param("id", id).update();
     }
 
     private MockHttpServletRequestBuilder request(String endpoint) {
@@ -108,6 +124,7 @@ class RoleMatrixIT extends ApiIntegrationTest {
             case "GET /documents/{id}" -> get("/api/v1/documents/" + documentId);
             case "GET /documents/{id}/history" -> get("/api/v1/documents/" + documentId + "/history");
             case "GET /documents/{id}/content" -> get("/api/v1/documents/" + documentId + "/content");
+            case "POST /documents/{id}/reprocess" -> post("/api/v1/documents/" + documentId + "/reprocess");
             default -> throw new IllegalArgumentException(endpoint);
         };
     }
@@ -122,7 +139,7 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 .map(e -> e.getKey().toString())
                 .toList();
 
-        assertThat(ours).hasSizeGreaterThanOrEqualTo(19);
+        assertThat(ours).hasSizeGreaterThanOrEqualTo(20);
         assertThat(missing).as("endpoints sem @PreAuthorize").isEmpty();
     }
 

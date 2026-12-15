@@ -1,5 +1,7 @@
 package com.documentflow.document;
 
+import java.util.UUID;
+import static org.hamcrest.Matchers.contains;
 import static com.documentflow.TestcontainersConfiguration.STORAGE_ROOT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -214,4 +216,27 @@ class DocumentIT extends ApiIntegrationTest {
             return files.toList();
         }
     }
+
+    /**
+     * O relógio do sistema anda em degraus: duas mudanças rápidas podem ter o mesmo horário. A ordem
+     * do histórico é a de gravação, e não a do horário nem a do id.
+     */
+    @Test
+    void historyKeepsTheOrderOfChangesMadeAtTheSameInstant() throws Exception {
+        Session owner = register("Mesmo Instante");
+        String id = uploadOk(owner, nfeXml());
+        String instant = "2030-01-01T00:00:00Z";
+        for (String[] change : new String[][] {
+                {"ffffffff-0000-7000-8000-", "PROCESSING"}, {"00000000-0000-7000-8000-", "PROCESSED"}}) {
+            jdbc.update("""
+                    INSERT INTO document_status_history (id, organization_id, document_id, to_status, occurred_at,
+                        created_at, updated_at)
+                    VALUES (?::uuid, ?::uuid, ?::uuid, ?, ?::timestamptz, now(), now())
+                    """, change[0] + id.substring(24), owner.organizationId(), id, change[1], instant);
+        }
+
+        mvc.perform(as(owner, get("/api/v1/documents/" + id + "/history")))
+                .andExpect(jsonPath("$.content[*].toStatus", contains("QUEUED", "PROCESSING", "PROCESSED")));
+    }
+
 }

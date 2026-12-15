@@ -33,6 +33,17 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:documentflow}
     password: ${RABBITMQ_PASSWORD}
+    # o job só conta como avisado quando o broker confirma
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        # as tentativas são controladas no banco; o que a fila rejeita vai para a fila morta
+        default-requeue-rejected: false
+        prefetch: 1
+        concurrency: 2
 
   mvc:
     problemdetails:

@@ -34,6 +34,10 @@ public class StatusChange extends TenantEntity {
     @Column(name = "occurred_at", nullable = false, updatable = false)
     private Instant occurredAt;
 
+    /** Gerado pelo banco; só serve para ordenar o histórico. */
+    @Column(insertable = false, updatable = false)
+    private Long seq;
+
     protected StatusChange() {
     }
 
