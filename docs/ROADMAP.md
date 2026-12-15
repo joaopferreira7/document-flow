@@ -34,7 +34,7 @@
 - [x] Upload com as validações de segurança, `FileStorage` local, SHA-256
 - [x] Estados, histórico, listagem, download
 
-**Pronto quando:** arquivos hostis (tipo falso, grande demais, nome malicioso) são recusados em teste. Documentos ficam em `QUEUED` até a próxima fase. Passou localmente em 14/12/2026: `FileInspectorTest`, `FileNamesTest`, `DocumentIT` e `UploadOverHttpIT` (este com servidor HTTP real).
+**Pronto quando:** arquivos hostis (tipo falso, grande demais, nome malicioso) são recusados em teste. Documentos ficam em `QUEUED` até a próxima fase. Passou em 14/12/2026, localmente e no GitHub Actions (154 testes): `FileInspectorTest`, `FileNamesTest`, `DocumentIT` e `UploadOverHttpIT` (este com servidor HTTP real).
 
 ## Fase 3 — Pipeline assíncrono
 
