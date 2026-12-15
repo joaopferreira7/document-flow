@@ -43,7 +43,7 @@
 - [x] Classificação de falhas, tentativas, recuperação, reprocessamento
 - [x] Métricas de fila; passo provisório de importação (só confere que o arquivo está íntegro)
 
-**Pronto quando:** testes derrubam o broker e o worker no meio do processamento e nenhum job se perde nem é aplicado duas vezes. Passou localmente em 15/12/2026: `PipelineIT`, com RabbitMQ e PostgreSQL reais.
+**Pronto quando:** testes derrubam o broker e o worker no meio do processamento e nenhum job se perde nem é aplicado duas vezes. Passou em 15/12/2026, localmente e no GitHub Actions (170 testes): `PipelineIT`, com RabbitMQ e PostgreSQL reais.
 
 ## Fase 4 — NF-e XML
 
