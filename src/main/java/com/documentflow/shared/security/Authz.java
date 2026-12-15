@@ -10,6 +10,8 @@ public final class Authz {
     public static final String PUBLIC = "permitAll()";
     /** Leitura: qualquer membro ativo, inclusive VIEWER. */
     public static final String ANY_MEMBER = "hasAnyRole('OWNER', 'ADMIN', 'ANALYST', 'VIEWER')";
+    /** Enviar documentos e tratar divergências: todos menos VIEWER. */
+    public static final String OPERATOR = "hasAnyRole('OWNER', 'ADMIN', 'ANALYST')";
     /** Usuários, convites, empresas e regras. */
     public static final String MANAGER = "hasAnyRole('OWNER', 'ADMIN')";
 

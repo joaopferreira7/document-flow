@@ -74,6 +74,9 @@ erDiagram
 
 - `document.type`: `NFE`, `NFE_CANCELLATION`, `PURCHASE_ORDER_CSV`, `PAYMENT_CSV`, `DANFE_PDF`.
 - `document.status`: `QUEUED`, `PROCESSING`, `PROCESSED`, `REJECTED`, `FAILED`.
+- `document.type` é definido no recebimento; `company_id` fica nulo até o processamento. `related_access_key` e `extractor_version` chegam na fase dos parsers.
+- `document_status_history` é somente inserção: o usuário da aplicação não tem `UPDATE` nem `DELETE`.
+- O filtro de listagem por período usa o dia no horário de Brasília.
 - `processing_job.job_type`: `INGESTION`, `RECONCILIATION`.
 - `processing_job.status`: `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `DEAD`.
 - Índice único parcial: um único job de ingestão ativo por documento (`WHERE job_type='INGESTION' AND status IN ('PENDING','RUNNING')`).

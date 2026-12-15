@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +39,9 @@ public class MemberService {
 
     @Transactional(readOnly = true)
     public PageResponse<MemberView> list(Pageable pageable) {
-        return PageResponse.of(memberships.listMembers(pageable));
+        // a consulta já ordena por nome; um sort do cliente entraria no JPQL e quebraria com campo desconhecido
+        return PageResponse.of(memberships.listMembers(
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())));
     }
 
     /**

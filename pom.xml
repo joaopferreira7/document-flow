@@ -19,6 +19,7 @@
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<springdoc.version>3.3.0</springdoc.version>
 		<bouncycastle.version>1.87</bouncycastle.version>
+		<tika.version>4.3.0</tika.version>
 	</properties>
 
 	<dependencies>
@@ -39,6 +40,12 @@
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcprov-jdk18on</artifactId>
 			<version>${bouncycastle.version}</version>
+		</dependency>
+		<!-- Detecção do tipo real do arquivo pelo conteúdo, nunca pelo Content-Type do cliente -->
+		<dependency>
+			<groupId>org.apache.tika</groupId>
+			<artifactId>tika-core</artifactId>
+			<version>${tika.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

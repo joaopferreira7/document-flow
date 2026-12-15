@@ -92,6 +92,26 @@ class TenantIsolationIT extends ApiIntegrationTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void anotherOrganizationsDocumentIsNotFoundEverywhere() throws Exception {
+        String documentOfB = uploadOk(b, nfeXml());
+
+        for (String path : new String[] {"", "/history", "/content"}) {
+            mvc.perform(as(a, get("/api/v1/documents/" + documentOfB + path))).andExpect(status().isNotFound());
+        }
+        mvc.perform(as(a, get("/api/v1/documents"))).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    /** O mesmo arquivo em outra organização não é duplicado: responder 409 vazaria o id alheio. */
+    @Test
+    void theSameFileMayBeUploadedByTwoOrganizations() throws Exception {
+        Session first = register("Arquivo Igual A");
+        Session second = register("Arquivo Igual B");
+        byte[] content = nfeXml("mesmo-conteudo-nas-duas");
+
+        assertThat(uploadOk(first, content)).isNotEqualTo(uploadOk(second, content));
+    }
+
     /** ARCHITECTURE 9.3: sem organização no contexto, nada é lido e nada é gravado. */
     @Test
     void withoutAnOrganizationInContextNothingIsReadOrWritten() {

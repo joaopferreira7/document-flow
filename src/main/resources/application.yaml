@@ -3,6 +3,11 @@ spring:
     name: document-flow
   profiles:
     default: local
+  servlet:
+    multipart:
+      # um pouco acima dos 10 MB por arquivo; o limite de cada tipo é conferido no código
+      max-file-size: 10MB
+      max-request-size: 11MB
   threads:
     virtual:
       enabled: true
@@ -33,6 +38,11 @@ spring:
     problemdetails:
       enabled: true
 
+server:
+  tomcat:
+    # para um upload grande demais receber o 413 em vez de ter a conexão cortada
+    max-swallow-size: 25MB
+
 management:
   endpoints:
     web:
@@ -45,6 +55,8 @@ management:
       show-details: never
 
 documentflow:
+  storage:
+    root: ${STORAGE_PATH:./data/files}
   security:
     jwt:
       private-key: ${JWT_PRIVATE_KEY:}

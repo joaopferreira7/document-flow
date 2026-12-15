@@ -82,7 +82,7 @@ API e workers são o mesmo artefato. A propriedade `documentflow.worker.enabled`
 | Banco | PostgreSQL 18, Flyway. A 19 saiu há poucas semanas; adotar depois de algumas versões corretivas |
 | Mensageria | RabbitMQ 4 |
 | Modularidade | Spring Modulith (verificação de fronteiras e eventos internos) |
-| Parsing | StAX (XML), Apache Commons CSV, Apache PDFBox (licença Apache 2.0; iText é AGPL), Apache Tika core (detecção de tipo) |
+| Parsing | StAX (XML), Apache Commons CSV, Apache PDFBox (licença Apache 2.0; iText é AGPL), Apache Tika core 4 (detecção de tipo) |
 | Documentação | springdoc-openapi 3.3.x |
 | Testes | JUnit 6 (Jupiter, gerenciado pelo Boot; ver D1), Mockito, AssertJ, Testcontainers, Awaitility |
 | Threads | Virtual threads habilitadas na API |
@@ -91,7 +91,7 @@ API e workers são o mesmo artefato. A propriedade `documentflow.worker.enabled`
 
 | Módulo | Responsabilidade | Depende de |
 |---|---|---|
-| `iam` | Usuários, organizações, membros, convites, tokens | — |
+| `iam` | Usuários, organizações, membros, convites, tokens | `registry` |
 | `registry` | Empresas, fornecedores, de-para de itens | — |
 | `document` | Upload, armazenamento, ciclo de vida do arquivo | `registry` |
 | `records` | Notas, pedidos, pagamentos | `registry` |
@@ -199,8 +199,8 @@ sequenceDiagram
 ```
 
 ### Etapas
-1. **Recebimento:** valida, calcula SHA-256, grava o arquivo. Se a transação falhar, o arquivo órfão é removido por uma limpeza periódica.
-2. **Classificação:** XML pelo elemento raiz (`nfeProc`, `procEventoNFe`); CSV pelo tipo informado; PDF como DANFE.
+1. **Recebimento:** grava numa área temporária calculando o SHA-256, valida e só então move para o lugar definitivo, sem sobrescrever. Se a transação falhar, o arquivo é apagado na hora; órfãos de uma queda da aplicação ficam para a limpeza periódica (Fase 3).
+2. **Classificação:** feita já no recebimento, para o documento nascer com tipo. XML pelo elemento raiz (`nfeProc`, `procEventoNFe`), lido com DTD desligada e sem percorrer o resto; CSV pelo tipo informado; PDF como DANFE. O processamento (Fase 4) revalida o conteúdo.
 3. **Extração:** o parser lê o arquivo fora de transação.
 4. **Validação:** campos obrigatórios, dígitos verificadores, soma dos itens × total, NF autorizada, ambiente de produção (homologação aceita apenas em `local`/`test`).
 5. **Normalização:** ver [DATABASE §5](DATABASE.md#5-normalização).
@@ -288,13 +288,15 @@ RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-au
 ### 9.4 Upload e arquivos
 | Ameaça | Controle |
 |---|---|
-| Tipo falsificado | Lista de permissão + detecção pelo conteúdo |
+| Tipo falsificado | Lista de permissão + detecção pelo conteúdo; a extensão precisa concordar e o `Content-Type` do cliente é ignorado |
 | XXE e *billion laughs* | DTD e entidades externas **desabilitadas**; `DOCTYPE` rejeitado |
 | Esgotamento de recursos | XML até 2 MB; CSV até 10 MB e 10 mil linhas; PDF até 10 MB e 50 páginas; tempo limite de parsing |
-| *Path traversal* | Chave de armazenamento gerada; nome original é só metadado |
+| *Path traversal* | Chave de armazenamento gerada; nome original é só metadado, e nome com barra, caractere de controle ou marca de direção é recusado |
 | Execução ou XSS no download | Arquivos fora da raiz web; `Content-Disposition: attachment`; `nosniff` |
 | **Injeção de fórmula em CSV exportado** | Neutralizar células iniciadas por `=`, `+`, `-`, `@`, tab ou quebra de linha (texto, não números) |
 | Malware | ClamAV no pós-MVP, antes de aceitar usuários externos |
+
+O limite de páginas e o tempo limite de parsing do PDF entram na fase que lê o PDF; no recebimento só há tamanho e tipo. Um CSV é aceito em qualquer codificação, desde que não tenha byte nulo ou de controle.
 
 A assinatura digital do XML **não é verificada** no MVP: o sistema não atesta autenticidade fiscal.
 

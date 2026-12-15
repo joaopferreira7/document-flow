@@ -3,3 +3,7 @@ logging:
   structured:
     format:
       console: ecs
+
+documentflow:
+  storage:
+    root: ${STORAGE_PATH:/var/lib/documentflow/files}
