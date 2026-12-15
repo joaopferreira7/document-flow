@@ -36,13 +36,19 @@ class OrphanCleanupIT extends ApiIntegrationTest {
         Path oldTemporary = age(write(".staging/upload-velho.tmp"));
         Path recentTemporary = write(".staging/upload-novo.tmp");
 
-        cleanup.run();
+        try {
+            cleanup.run();
 
-        assertThat(referenced).exists();
-        assertThat(oldOrphan).doesNotExist();
-        assertThat(oldTemporary).doesNotExist();
-        assertThat(recentOrphan).as("pode ser um envio ainda em andamento").exists();
-        assertThat(recentTemporary).exists();
+            assertThat(referenced).exists();
+            assertThat(oldOrphan).doesNotExist();
+            assertThat(oldTemporary).doesNotExist();
+            assertThat(recentOrphan).as("pode ser um envio ainda em andamento").exists();
+            assertThat(recentTemporary).exists();
+        } finally {
+            // a pasta é a mesma dos outros testes, e alguns exigem a área temporária vazia
+            Files.deleteIfExists(recentOrphan);
+            Files.deleteIfExists(recentTemporary);
+        }
     }
 
     private static Path write(String key) throws IOException {
