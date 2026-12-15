@@ -25,3 +25,6 @@ target/
 
 # landing page: originais e prévias ficam fora do repositório
 landing/review/
+
+# arquivos enviados no ambiente local
+/data/

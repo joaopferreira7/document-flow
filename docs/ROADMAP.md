@@ -27,18 +27,19 @@
 - [x] Contexto de tenant e `@TenantId`; empresas com validação de CNPJ alfanumérico
 - [x] Auditoria básica
 
-**Pronto quando:** a matriz de perfis e o isolamento entre duas organizações estão cobertos por testes. Passou em 14/12/2026, localmente e no GitHub Actions (78 testes): `RoleMatrixIT` cruza os 4 perfis com os 8 endpoints protegidos e verifica que todo endpoint declara quem pode chamá-lo; `TenantIsolationIT` tenta ler e alterar, pelo id, dados de outra organização e recebe 404.
+**Pronto quando:** a matriz de perfis e o isolamento entre duas organizações estão cobertos por testes. Passou em 14/12/2026, localmente e no GitHub Actions (78 testes): `RoleMatrixIT` cruza os 4 perfis com os endpoints protegidos e verifica que todo endpoint declara quem pode chamá-lo; `TenantIsolationIT` tenta ler e alterar, pelo id, dados de outra organização e recebe 404.
 
 ## Fase 2 — Documentos
 
-- [ ] Upload com as validações de segurança, `FileStorage` local, SHA-256
-- [ ] Estados, histórico, listagem, download
+- [x] Upload com as validações de segurança, `FileStorage` local, SHA-256
+- [x] Estados, histórico, listagem, download
 
-**Pronto quando:** arquivos hostis (tipo falso, grande demais, nome malicioso) são recusados em teste. Documentos ficam em `QUEUED` até a próxima fase.
+**Pronto quando:** arquivos hostis (tipo falso, grande demais, nome malicioso) são recusados em teste. Documentos ficam em `QUEUED` até a próxima fase. Passou localmente em 14/12/2026: `FileInspectorTest`, `FileNamesTest`, `DocumentIT` e `UploadOverHttpIT` (este com servidor HTTP real).
 
 ## Fase 3 — Pipeline assíncrono
 
 - [ ] `processing_job`, relay, RabbitMQ, posse do job
+- [ ] Limpeza periódica de arquivos órfãos (aplicação caiu entre gravar o arquivo e confirmar o registro) e de temporários do upload
 - [ ] Classificação de falhas, tentativas, recuperação, reprocessamento
 - [ ] Métricas de fila; parser provisório de teste
 
@@ -71,6 +72,7 @@
 
 - [ ] Resumo e exportação CSV protegida contra injeção de fórmula
 - [ ] Chave de acesso em PDF com texto; regra `DANFE_WITHOUT_XML`
+- [ ] Limite de 50 páginas e tempo limite de parsing do PDF (no upload só o tamanho e o tipo são conferidos)
 - [ ] README com arquitetura, demonstração e dados de exemplo
 
 **Pronto quando:** os [critérios de sucesso do MVP](PRODUCT.md#54-critérios-de-sucesso-do-mvp) estão atendidos.

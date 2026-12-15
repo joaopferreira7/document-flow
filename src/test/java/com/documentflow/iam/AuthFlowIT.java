@@ -53,6 +53,26 @@ class AuthFlowIT extends ApiIntegrationTest {
     }
 
     @Test
+    void concurrentRegistrationsWithTheSameEmailNeverAnswer500() throws Exception {
+        String email = uniqueEmail("corrida");
+        String body = """
+                {"organizationName": "Corrida", "fullName": "Y", "email": "%s", "password": "%s",
+                 "company": {"taxId": "%s", "legalName": "Corrida Ltda"}}
+                """.formatted(email, PASSWORD, CNPJ);
+        java.util.List<Integer> statuses = new java.util.ArrayList<>();
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var calls = java.util.stream.Stream.generate(() -> executor.submit(() ->
+                    mvc.perform(json(post("/api/v1/auth/register"), body)).andReturn().getResponse().getStatus()))
+                    .limit(6).toList();
+            for (var call : calls) {
+                statuses.add(call.get());
+            }
+        }
+
+        assertThat(statuses).containsOnly(201, 409).filteredOn(s -> s == 201).hasSize(1);
+    }
+
+    @Test
     void unknownEmailAndWrongPasswordGetTheSameAnswer() throws Exception {
         Session owner = register("Respostas Iguais");
 

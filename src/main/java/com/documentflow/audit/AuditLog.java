@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -19,7 +19,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * Registra ações sensíveis. Somente inserção: o usuário de aplicação não pode alterar nem apagar
  * linhas desta tabela (V4). Nunca grave senha, token ou conteúdo de documento em {@code metadata}.
  */
-@Service
+// @Repository (e não @Service) porque o flush abaixo pode violar uma restrição do banco, e só assim
+// o Spring traduz a exceção do Hibernate para DataIntegrityViolationException (409, não 500).
+@Repository
 public class AuditLog {
 
     private final JdbcTemplate jdbc;

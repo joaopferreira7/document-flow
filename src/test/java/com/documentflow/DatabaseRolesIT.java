@@ -61,6 +61,14 @@ class DatabaseRolesIT {
     }
 
     @Test
+    void documentHistoryIsInsertOnlyForTheApplication() {
+        assertThatThrownBy(() -> appConnection.update("UPDATE document_status_history SET reason = 'x'"))
+                .rootCause().hasMessageContaining("permission denied for table document_status_history");
+        assertThatThrownBy(() -> appConnection.update("DELETE FROM document_status_history"))
+                .rootCause().hasMessageContaining("permission denied for table document_status_history");
+    }
+
+    @Test
     void migrationsRanAsTheSchemaOwner() {
         try (var migrator = DriverManager.getConnection(postgres.getJdbcUrl(), MIGRATOR_USER, MIGRATOR_PASSWORD);
              var statement = migrator.createStatement();

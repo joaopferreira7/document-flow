@@ -32,6 +32,7 @@ class RoleMatrixIT extends ApiIntegrationTest {
 
     private static final Set<String> ALL = Set.of("OWNER", "ADMIN", "ANALYST", "VIEWER");
     private static final Set<String> MANAGERS = Set.of("OWNER", "ADMIN");
+    private static final Set<String> OPERATORS = Set.of("OWNER", "ADMIN", "ANALYST");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -40,6 +41,7 @@ class RoleMatrixIT extends ApiIntegrationTest {
     private Map<String, Session> sessions;
     private String companyId;
     private String viewerMembershipId;
+    private String documentId;
 
     @BeforeAll
     void createOneMemberPerRole() throws Exception {
@@ -50,6 +52,7 @@ class RoleMatrixIT extends ApiIntegrationTest {
         sessions = Map.of("OWNER", owner, "ADMIN", admin, "ANALYST", analyst, "VIEWER", viewer);
         companyId = companyIdOf(owner);
         viewerMembershipId = membershipIdOf(owner, viewer.email());
+        documentId = uploadOk(owner, nfeXml());
     }
 
     Stream<Arguments> matrix() {
@@ -63,7 +66,12 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 new Endpoint("GET /companies", ALL),
                 new Endpoint("GET /companies/{id}", ALL),
                 new Endpoint("POST /companies", MANAGERS),
-                new Endpoint("PATCH /companies/{id}", MANAGERS));
+                new Endpoint("PATCH /companies/{id}", MANAGERS),
+                new Endpoint("POST /documents", OPERATORS),
+                new Endpoint("GET /documents", ALL),
+                new Endpoint("GET /documents/{id}", ALL),
+                new Endpoint("GET /documents/{id}/history", ALL),
+                new Endpoint("GET /documents/{id}/content", ALL));
         return endpoints.stream().flatMap(e -> ALL.stream().sorted()
                 .map(role -> Arguments.of(e.name(), role, e.allowed().contains(role))));
     }
@@ -71,7 +79,11 @@ class RoleMatrixIT extends ApiIntegrationTest {
     @ParameterizedTest(name = "{0} como {1}: permitido = {2}")
     @MethodSource("matrix")
     void eachRoleReachesOnlyWhatTheMatrixAllows(String endpoint, String role, boolean allowed) throws Exception {
-        int statusCode = mvc.perform(as(sessions.get(role), request(endpoint))).andReturn().getResponse().getStatus();
+        Session session = sessions.get(role);
+        var result = endpoint.equals("POST /documents")
+                ? upload(session, "nota.xml", nfeXml(), null)
+                : mvc.perform(as(session, request(endpoint)));
+        int statusCode = result.andReturn().getResponse().getStatus();
 
         if (allowed) {
             assertThat(statusCode).as("%s como %s", endpoint, role).isBetween(200, 299);
@@ -92,6 +104,10 @@ class RoleMatrixIT extends ApiIntegrationTest {
             case "POST /companies" -> json(post("/api/v1/companies"),
                     "{\"taxId\": \"%s\", \"legalName\": \"Filial\"}".formatted(randomCnpj()));
             case "PATCH /companies/{id}" -> patchJson("/api/v1/companies/" + companyId, "{\"tradeName\": \"Matriz\"}");
+            case "GET /documents" -> get("/api/v1/documents");
+            case "GET /documents/{id}" -> get("/api/v1/documents/" + documentId);
+            case "GET /documents/{id}/history" -> get("/api/v1/documents/" + documentId + "/history");
+            case "GET /documents/{id}/content" -> get("/api/v1/documents/" + documentId + "/content");
             default -> throw new IllegalArgumentException(endpoint);
         };
     }
@@ -106,7 +122,7 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 .map(e -> e.getKey().toString())
                 .toList();
 
-        assertThat(ours).hasSizeGreaterThanOrEqualTo(14);
+        assertThat(ours).hasSizeGreaterThanOrEqualTo(19);
         assertThat(missing).as("endpoints sem @PreAuthorize").isEmpty();
     }
 

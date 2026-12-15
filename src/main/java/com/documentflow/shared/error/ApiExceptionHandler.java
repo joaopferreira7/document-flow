@@ -1,10 +1,13 @@
 package com.documentflow.shared.error;
 
 import com.documentflow.shared.logging.CorrelationIdFilter;
+import java.sql.SQLException;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -27,6 +30,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+    private static final String UNIQUE_VIOLATION = "23505";
 
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<Object> unauthenticated(AuthenticationException ex, WebRequest request) {
@@ -43,6 +47,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> business(ApiException ex, WebRequest request) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+        ex.properties().forEach(body::setProperty);
         return createResponseEntity(body, new HttpHeaders(), ex.status(), request);
     }
 
@@ -54,11 +59,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return createResponseEntity(body, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
-    /** Corrida entre duas gravações do mesmo e-mail ou CNPJ: a restrição única do banco decide. */
+    /**
+     * Corrida entre duas gravações do mesmo e-mail ou CNPJ: a restrição única do banco decide.
+     * Qualquer outra violação (FK, NOT NULL, CHECK) é defeito da aplicação e segue como erro inesperado.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Object> integrity(DataIntegrityViolationException ex, WebRequest request) {
+        if (!(NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql
+                && UNIQUE_VIOLATION.equals(sql.getSQLState()))) {
+            return unexpected(ex, request);
+        }
         ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "O registro já existe ou conflita com outro.");
         return createResponseEntity(body, new HttpHeaders(), HttpStatus.CONFLICT, request);
+    }
+
+    /** {@code ?sort=campoQueNãoExiste} é erro de quem chamou, não da API. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    ResponseEntity<Object> unknownSort(PropertyReferenceException ex, WebRequest request) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Ordenação por campo inexistente.");
+        return createResponseEntity(body, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
     @Override

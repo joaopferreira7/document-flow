@@ -1,6 +1,7 @@
 package com.documentflow.support;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,9 +16,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 /** Base dos testes de API: aplicação inteira, Postgres e RabbitMQ reais (Testcontainers). */
 @SpringBootTest
@@ -105,6 +108,33 @@ public abstract class ApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         java.util.List<String> ids = JsonPath.read(body, "$.content[?(@.email == '%s')].id".formatted(email));
         return ids.getFirst();
+    }
+
+    protected ResultActions upload(Session session, String filename, byte[] content, String csvType) throws Exception {
+        MockMultipartHttpServletRequestBuilder request = multipart("/api/v1/documents")
+                .file(new MockMultipartFile("file", filename, "application/octet-stream", content));
+        request.header("Authorization", "Bearer " + session.accessToken());
+        if (csvType != null) {
+            request.param("type", csvType);
+        }
+        return mvc.perform(request);
+    }
+
+    /** Envia e devolve o id do documento criado. */
+    protected String uploadOk(Session session, byte[] content) throws Exception {
+        String body = upload(session, "nota.xml", content, null).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    /** XML de NF-e mínimo; o marcador deixa o conteúdo (e o SHA-256) diferente a cada chamada. */
+    protected static byte[] nfeXml(String marker) {
+        return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?><nfeProc xmlns=\"http://www.portalfiscal.inf.br/nfe\">"
+                + "<infCpl>" + marker + "</infCpl></nfeProc>").getBytes(StandardCharsets.UTF_8);
+    }
+
+    protected static byte[] nfeXml() {
+        return nfeXml(UUID.randomUUID().toString());
     }
 
     protected static MockHttpServletRequestBuilder as(Session session, MockHttpServletRequestBuilder request) {
