@@ -8,7 +8,10 @@ import java.nio.file.Path;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -69,6 +72,37 @@ class LocalFileStorage implements FileStorage {
     @Override
     public void delete(String key) throws IOException {
         Files.deleteIfExists(resolve(key));
+    }
+
+    @Override
+    public List<String> keysModifiedBefore(Instant limit) throws IOException {
+        try (Stream<Path> paths = Files.walk(root)) {
+            return paths.filter(path -> !path.startsWith(staging) && isOldFile(path, limit))
+                    .map(path -> root.relativize(path).toString().replace('\\', '/'))
+                    .toList();
+        }
+    }
+
+    @Override
+    public int purgeStaging(Instant limit) throws IOException {
+        int removed = 0;
+        try (Stream<Path> paths = Files.list(staging)) {
+            for (Path path : paths.filter(path -> isOldFile(path, limit)).toList()) {
+                if (Files.deleteIfExists(path)) {
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    private static boolean isOldFile(Path path, Instant limit) {
+        try {
+            return Files.isRegularFile(path) && Files.getLastModifiedTime(path).toInstant().isBefore(limit);
+        } catch (IOException e) {
+            // apagado ou movido enquanto era listado
+            return false;
+        }
     }
 
     /** As chaves são geradas pela aplicação; a conferência é uma segunda barreira. */

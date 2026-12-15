@@ -2,7 +2,7 @@ package com.documentflow.document.application;
 
 import com.documentflow.document.domain.Document;
 import com.documentflow.document.domain.DocumentStatus;
-import com.documentflow.document.domain.DocumentType;
+import com.documentflow.document.DocumentType;
 import java.time.Instant;
 import java.util.UUID;
 

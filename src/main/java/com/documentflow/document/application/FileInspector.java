@@ -1,6 +1,6 @@
 package com.documentflow.document.application;
 
-import com.documentflow.document.domain.DocumentType;
+import com.documentflow.document.DocumentType;
 import com.documentflow.shared.error.ApiException;
 import java.io.BufferedInputStream;
 import java.io.IOException;

@@ -38,12 +38,12 @@
 
 ## Fase 3 — Pipeline assíncrono
 
-- [ ] `processing_job`, relay, RabbitMQ, posse do job
-- [ ] Limpeza periódica de arquivos órfãos (aplicação caiu entre gravar o arquivo e confirmar o registro) e de temporários do upload
-- [ ] Classificação de falhas, tentativas, recuperação, reprocessamento
-- [ ] Métricas de fila; parser provisório de teste
+- [x] `processing_job`, relay, RabbitMQ, posse do job
+- [x] Limpeza periódica de arquivos órfãos (aplicação caiu entre gravar o arquivo e confirmar o registro) e de temporários do upload
+- [x] Classificação de falhas, tentativas, recuperação, reprocessamento
+- [x] Métricas de fila; passo provisório de importação (só confere que o arquivo está íntegro)
 
-**Pronto quando:** testes derrubam o broker e o worker no meio do processamento e nenhum job se perde nem é aplicado duas vezes.
+**Pronto quando:** testes derrubam o broker e o worker no meio do processamento e nenhum job se perde nem é aplicado duas vezes. Passou localmente em 15/12/2026: `PipelineIT`, com RabbitMQ e PostgreSQL reais.
 
 ## Fase 4 — NF-e XML
 

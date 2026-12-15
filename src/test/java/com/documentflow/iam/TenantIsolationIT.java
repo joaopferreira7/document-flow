@@ -99,6 +99,7 @@ class TenantIsolationIT extends ApiIntegrationTest {
         for (String path : new String[] {"", "/history", "/content"}) {
             mvc.perform(as(a, get("/api/v1/documents/" + documentOfB + path))).andExpect(status().isNotFound());
         }
+        mvc.perform(as(a, post("/api/v1/documents/" + documentOfB + "/reprocess"))).andExpect(status().isNotFound());
         mvc.perform(as(a, get("/api/v1/documents"))).andExpect(jsonPath("$.totalElements").value(0));
     }
 

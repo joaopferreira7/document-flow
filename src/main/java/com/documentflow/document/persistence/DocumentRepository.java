@@ -10,4 +10,6 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSpecificationExecutor<Document> {
 
     Optional<Document> findBySha256(String sha256);
+
+    boolean existsByStorageKey(String storageKey);
 }
