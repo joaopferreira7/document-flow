@@ -24,8 +24,8 @@ public interface JobHandler {
     /** Falhou e vai tentar de novo. */
     void retrying(Job job, String reason);
 
-    /** Falha permanente. */
-    void rejected(Job job, String reason);
+    /** Falha permanente: a mesma exceção que {@link #run} ou o efeito dele lançou. */
+    void rejected(Job job, PermanentJobFailure failure);
 
     /** As tentativas acabaram. */
     void exhausted(Job job, String reason);

@@ -47,11 +47,11 @@
 
 ## Fase 4 — NF-e XML
 
-- [ ] Parser seguro, validações, normalização, CNPJ alfanumérico
-- [ ] Fornecedores automáticos, notas, itens, parcelas, reenvios e cancelamento
-- [ ] Fixtures sintéticas
+- [x] Parser seguro, validações, normalização, CNPJ alfanumérico
+- [x] Fornecedores automáticos, notas, itens, parcelas, reenvios e cancelamento
+- [x] Fixtures sintéticas
 
-**Pronto quando:** XMLs válidos viram registros corretos; inválidos viram `REJECTED` com motivo; XXE é bloqueado.
+**Pronto quando:** XMLs válidos viram registros corretos; inválidos viram `REJECTED` com motivo; XXE é bloqueado. Passou localmente em 19/12/2026, em Java 21 e 25 (359 testes): `NfeParserTest` e `NfeCancellationParserTest` cobrem os motivos de rejeição e os ataques clássicos de XML; `InvoiceImportIT` importa notas, reenvios e cancelamentos em qualquer ordem e ao mesmo tempo. Os testes de unidade cobrem 99% das linhas dos parsers (o RNF-12 pede 80%).
 
 ## Fase 5 — Pedidos e pagamentos
 
@@ -65,6 +65,8 @@
 - [ ] `ValidationRule` e o catálogo de regras, em TDD
 - [ ] Configuração por organização; fingerprint, reabertura e encerramento
 - [ ] Tratamento de divergências; conferência sob demanda e agendada
+- [ ] Decidir se a comparação de preço considera o desconto do item (`vDesc`), que a leitura da NF-e ainda não extrai
+- [ ] Cobertura mínima do RNF-12 exigida no CI, com JaCoCo (hoje é medida à mão)
 
 **Pronto quando:** o cenário sintético com divergências plantadas é detectado por completo, sem falsos positivos. **Este é o primeiro momento em que o produto entrega valor de ponta a ponta.**
 
@@ -83,7 +85,7 @@
 - [ ] ClamAV, revisão de segurança, varredura de dependências e imagem
 - [ ] Teste de carga contra os RNFs
 - [ ] Backup e restauração testados; retenção e LGPD
-- [ ] Deploy com TLS
+- [ ] Deploy com TLS; Swagger desligado ou autenticado (hoje responde também no perfil `prod`)
 
 ## Pós-MVP (priorizar com usuários reais)
 

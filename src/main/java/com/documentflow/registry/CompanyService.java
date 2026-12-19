@@ -8,6 +8,7 @@ import com.documentflow.shared.taxid.Cnpj;
 import com.documentflow.shared.tenant.TenantContext;
 import com.documentflow.shared.web.PageResponse;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -49,6 +50,12 @@ public class CompanyService {
     @Transactional(readOnly = true)
     public CompanyView get(UUID id) {
         return CompanyView.of(find(id));
+    }
+
+    /** Quem importa um documento procura por aqui a empresa a que ele pertence. */
+    @Transactional(readOnly = true)
+    public Optional<CompanyView> findByTaxId(Cnpj taxId) {
+        return companies.findByTaxId(taxId.value()).map(CompanyView::of);
     }
 
     @Transactional

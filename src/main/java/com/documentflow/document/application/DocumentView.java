@@ -7,12 +7,12 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record DocumentView(UUID id, DocumentType type, DocumentStatus status, String statusReason,
-        String originalFilename, String contentType, long sizeBytes, String sha256, UUID companyId, UUID uploadedBy,
-        Instant createdAt, Instant updatedAt) {
+        String originalFilename, String contentType, long sizeBytes, String sha256, UUID companyId,
+        String relatedAccessKey, UUID uploadedBy, Instant createdAt, Instant updatedAt) {
 
     static DocumentView of(Document d) {
         return new DocumentView(d.getId(), d.getType(), d.getStatus(), d.getStatusReason(), d.getOriginalFilename(),
-                d.getContentType(), d.getSizeBytes(), d.getSha256(), d.getCompanyId(), d.getUploadedBy(),
-                d.getCreatedAt(), d.getUpdatedAt());
+                d.getContentType(), d.getSizeBytes(), d.getSha256(), d.getCompanyId(), d.getRelatedAccessKey(),
+                d.getUploadedBy(), d.getCreatedAt(), d.getUpdatedAt());
     }
 }

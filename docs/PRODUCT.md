@@ -1,6 +1,6 @@
 # DocumentFlow — Produto
 
-> Status: **proposta para validação**. Nenhum código foi escrito.
+> Status: **em construção**. O que já está pronto está no [ROADMAP](ROADMAP.md).
 > Documentos relacionados: [REQUIREMENTS](REQUIREMENTS.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DATABASE](DATABASE.md) · [ROADMAP](ROADMAP.md)
 
 ## 1. Visão
@@ -80,6 +80,7 @@ Provar, de ponta a ponta, que um usuário consegue enviar XML de NF-e e planilha
 | Consulta à SEFAZ / download automático de XML | Exige certificado digital A1 do cliente, com implicações sérias de segurança |
 | NFS-e (serviços), CT-e, NFC-e | Layouts e regras próprios; entram depois que o motor estiver estável |
 | Notas de devolução, complementares e de ajuste | Alteram a lógica de saldo do pedido; rejeitadas com motivo explícito |
+| Nota de entrada (`tpNF` = 0) | Quem emite é o próprio comprador: não há fornecedor para conferir; rejeitada com motivo explícito |
 | XLSX | CSV cobre o caso de uso e tem superfície de ataque muito menor |
 | Front-end, integração com ERP, webhooks, e-mail | Dependem de uma API estável |
 | Cobrança / planos | Sem usuários pagantes ainda |

@@ -15,7 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.documentflow.TestcontainersConfiguration;
 import com.documentflow.processing.Job;
 import com.documentflow.processing.relay.JobRelay;
-import com.documentflow.processing.worker.JobWorker;
 import com.documentflow.support.ApiIntegrationTest;
 import com.documentflow.support.MutableClock;
 import com.jayway.jsonpath.JsonPath;
@@ -42,7 +41,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
@@ -60,10 +58,6 @@ class PipelineIT extends ApiIntegrationTest {
 
     @Autowired
     private JobRelay relay;
-    @Autowired
-    private JobWorker worker;
-    @Autowired
-    private JdbcClient jdbc;
     @Autowired
     private MutableClock clock;
     @Autowired

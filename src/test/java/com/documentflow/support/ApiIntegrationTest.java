@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.documentflow.TestcontainersConfiguration;
+import com.documentflow.processing.worker.JobWorker;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -34,6 +36,10 @@ public abstract class ApiIntegrationTest {
 
     @Autowired
     protected MockMvc mvc;
+    @Autowired
+    protected JdbcClient jdbc;
+    @Autowired
+    protected JobWorker worker;
 
     /** Sessão de um usuário numa organização, como o cliente da API a guardaria. */
     public record Session(String accessToken, String refreshToken, String organizationId, String email) {
@@ -98,7 +104,12 @@ public abstract class ApiIntegrationTest {
     }
 
     protected String companyIdOf(Session session) throws Exception {
-        String body = mvc.perform(as(session, get("/api/v1/companies"))).andExpect(status().isOk())
+        return firstIdIn(session, "/api/v1/companies");
+    }
+
+    /** Id do primeiro registro de uma listagem. */
+    protected String firstIdIn(Session session, String url) throws Exception {
+        String body = mvc.perform(as(session, get(url))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.content[0].id");
     }
@@ -127,10 +138,22 @@ public abstract class ApiIntegrationTest {
         return JsonPath.read(body, "$.id");
     }
 
-    /** XML de NF-e mínimo; o marcador deixa o conteúdo (e o SHA-256) diferente a cada chamada. */
+    /** Executa agora o job pendente do documento, sem passar pela fila. */
+    protected void process(String documentId) {
+        worker.execute(jdbc.sql("SELECT id FROM processing_job WHERE document_id = :id AND status = 'PENDING'")
+                .param("id", UUID.fromString(documentId)).query(UUID.class).single());
+    }
+
+    /** Envia, processa e devolve o id do documento, seja qual for o resultado. */
+    protected String uploadAndProcess(Session session, byte[] content) throws Exception {
+        String documentId = uploadOk(session, content);
+        process(documentId);
+        return documentId;
+    }
+
+    /** NF-e válida para a empresa {@link #CNPJ}. Cada marcador dá uma nota (e um arquivo) diferente. */
     protected static byte[] nfeXml(String marker) {
-        return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?><nfeProc xmlns=\"http://www.portalfiscal.inf.br/nfe\">"
-                + "<infCpl>" + marker + "</infCpl></nfeProc>").getBytes(StandardCharsets.UTF_8);
+        return new NfeXml().number(1 + Math.floorMod(marker.hashCode(), 999_999_999)).comment(marker).bytes();
     }
 
     protected static byte[] nfeXml() {

@@ -60,21 +60,24 @@ erDiagram
 | Tabela | Colunas principais | Restrições |
 |---|---|---|
 | `company` 🏢 | `tax_id varchar(14)`, `legal_name`, `trade_name`, `active` | `UNIQUE (organization_id, tax_id)` |
-| `business_partner` 🏢 | `tax_id varchar(14)`, `tax_id_type` (`CNPJ`/`CPF`), `legal_name` | `UNIQUE (organization_id, tax_id)` |
+| `business_partner` 🏢 | `tax_id varchar(14)`, `tax_id_type` (`CNPJ`/`CPF`), `legal_name`, `name_as_of` | `UNIQUE (organization_id, tax_id)` |
 | `item_code_mapping` 🏢 | `business_partner_id`, `supplier_code`, `internal_code` | `UNIQUE (organization_id, business_partner_id, supplier_code)` |
+
+`business_partner.name_as_of` é a emissão da nota de onde veio o nome: só uma nota mais recente o troca.
 
 ### 2.3 Documentos e processamento
 
 | Tabela | Colunas principais | Restrições |
 |---|---|---|
-| `document` 🏢 | `company_id?`, `uploaded_by`, `type`, `status`, `status_reason`, `original_filename`, `content_type`, `size_bytes`, `sha256`, `storage_key`, `related_access_key?`, `extractor_version`, `version` | `UNIQUE (organization_id, sha256)` |
+| `document` 🏢 | `company_id?`, `uploaded_by`, `type`, `status`, `status_reason`, `original_filename`, `content_type`, `size_bytes`, `sha256`, `storage_key`, `related_access_key?`, `extractor_version?`, `version` | `UNIQUE (organization_id, sha256)` |
 | `document_status_history` 🏢 | `document_id`, `from_status`, `to_status`, `reason`, `actor_user_id?`, `occurred_at` | |
-| `document_issue` 🏢 | `document_id`, `job_id`, `severity`, `line_number?`, `field?`, `code`, `message` | |
+| `document_issue` 🏢 | `document_id`, `seq`, `code`, `field?`, `line_number?`, `message` | `UNIQUE (organization_id, document_id, seq)` |
 | `processing_job` 🏢 | `job_type`, `company_id?`, `document_id?`, `status`, `attempts`, `max_attempts`, `next_attempt_at`, `dispatched_at`, `locked_at`, `locked_by`, `last_error_code`, `last_error_message`, `correlation_id`, `finished_at` | ver abaixo |
 
 - `document.type`: `NFE`, `NFE_CANCELLATION`, `PURCHASE_ORDER_CSV`, `PAYMENT_CSV`, `DANFE_PDF`.
 - `document.status`: `QUEUED`, `PROCESSING`, `PROCESSED`, `REJECTED`, `FAILED`.
-- `document.type` é definido no recebimento; `company_id` fica nulo até o processamento. `related_access_key` e `extractor_version` chegam na fase dos parsers.
+- `document.type` é definido no recebimento; `company_id`, `related_access_key` e `extractor_version` ficam nulos até o conteúdo ser lido. Num cancelamento que chega antes da nota, a empresa só é preenchida quando a nota aparece.
+- `document_issue` guarda só os problemas do último processamento; o começo de um novo os apaga. Todos impedem a importação, por isso não há gravidade.
 - `document_status_history` é somente inserção: o usuário da aplicação não tem `UPDATE` nem `DELETE`.
 - O filtro de listagem por período usa o dia no horário de Brasília.
 - `processing_job.job_type`: `INGESTION`, `RECONCILIATION`.
@@ -89,18 +92,20 @@ erDiagram
 
 | Tabela | Colunas principais | Restrições |
 |---|---|---|
-| `invoice` 🏢 | `company_id`, `business_partner_id`, `access_key varchar(44)`, `number`, `series`, `issued_at`, `products_amount`, `total_amount`, `order_reference?`, `authorization_protocol`, `status` (`ACTIVE`/`CANCELLED`) | `UNIQUE (organization_id, access_key)` |
+| `invoice` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `access_key varchar(44)`, `number`, `series`, `issued_at`, `products_amount`, `total_amount`, `order_reference?`, `authorization_protocol`, `status` (`ACTIVE`/`CANCELLED`) | `UNIQUE (organization_id, access_key)` |
 | `invoice_source` 🏢 | `invoice_id`, `document_id`, `content_differs`, `total_amount` | `UNIQUE (organization_id, invoice_id, document_id)` |
 | `invoice_cancellation` 🏢 | `access_key`, `document_id`, `cancelled_at`, `protocol` | `UNIQUE (organization_id, access_key)` |
-| `invoice_item` 🏢 | `invoice_id`, `line_number`, `supplier_code`, `gtin?`, `description`, `ncm`, `cfop`, `unit`, `quantity`, `unit_price`, `total_amount`, `order_reference?`, `order_line_reference?` | `UNIQUE (organization_id, invoice_id, line_number)` |
-| `invoice_installment` 🏢 | `invoice_id`, `number`, `due_date`, `amount` | `UNIQUE (organization_id, invoice_id, number)` |
+| `invoice_item` 🏢 | `invoice_id`, `line_number`, `supplier_code`, `gtin?`, `description`, `ncm`, `cfop`, `unit`, `quantity`, `unit_price`, `total_amount`, `in_products_total`, `order_reference?`, `order_line_reference?` | `UNIQUE (organization_id, invoice_id, line_number)` |
+| `invoice_installment` 🏢 | `invoice_id`, `seq`, `number?`, `due_date?`, `amount` | `UNIQUE (organization_id, invoice_id, seq)` |
 | `purchase_order` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `order_number`, `issue_date`, `expected_delivery_date?`, `total_amount`, `status` (`OPEN`/`CANCELLED`) | `UNIQUE (organization_id, company_id, order_number)` |
 | `purchase_order_item` 🏢 | `purchase_order_id`, `line_number`, `item_code`, `gtin?`, `description`, `unit`, `quantity`, `unit_price`, `total_amount` | `UNIQUE (organization_id, purchase_order_id, line_number)` |
 | `payment` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `external_reference`, `payment_date`, `amount`, `invoice_access_key?`, `invoice_number?` | `UNIQUE (organization_id, company_id, external_reference)` |
 
-`invoice_cancellation` é separada de `invoice` porque o cancelamento pode chegar antes da nota.
+`invoice_cancellation` é separada de `invoice`, e sem FK para ela, porque o cancelamento pode chegar antes da nota.
 
-A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica registrada em `invoice_source` e gera divergência.
+`invoice_item.in_products_total` é falso para brinde e serviço, que não somam em `products_amount`. A parcela é identificada pela posição no XML, porque a NF-e não obriga o número nem o vencimento.
+
+A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica registrada em `invoice_source`, e a conferência (Fase 6) vai gerar a divergência. Os dados da nota são sempre os do `source_document_id`.
 
 ### 2.5 Conferência (`reconciliation`)
 
@@ -143,7 +148,9 @@ No CSV de pagamentos, cada linha refere uma nota e tem sua própria `external_re
 
 ## 4. Índices iniciais
 
-Além das constraints: `(organization_id, status, created_at)` em `document`; `(organization_id, company_id, business_partner_id, issued_at)` em `invoice`; `(organization_id, business_partner_id, series, number)` em `invoice`; `(organization_id, business_partner_id, payment_date, amount)` em `payment`; `(organization_id, status, severity)` em `finding`; e um índice para cada FK. Demais índices, só a partir de medição com `EXPLAIN`.
+Além das constraints: `(organization_id, status, created_at)` em `document`; `(organization_id, issued_at DESC, id DESC)` e `(organization_id, company_id, business_partner_id, issued_at)` em `invoice`; `(organization_id, business_partner_id, series, number)` em `invoice`; `(organization_id, business_partner_id, payment_date, amount)` em `payment`; `(organization_id, status, severity)` em `finding`; e um índice para cada FK. Demais índices, só a partir de medição com `EXPLAIN`.
+
+O primeiro índice de `invoice` veio de medição. Com 120 mil notas no banco, 100 mil delas na organização, a primeira página da listagem lia a tabela inteira (15 ms) e passou a ler 4 blocos (menos de 0,1 ms). É o tempo da consulta no banco, numa máquina de desenvolvimento, e não o da API.
 
 ## 5. Normalização
 
@@ -151,12 +158,12 @@ Além das constraints: `(organization_id, status, created_at)` em `document`; `(
 |---|---|
 | CNPJ | Remover pontuação, maiúsculas, `^[A-Z0-9]{12}[0-9]{2}$`, validar dígito verificador. **Sempre texto** |
 | Chave de acesso | 44 posições, `^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$`, validar dígito verificador |
-| CPF | 11 dígitos, validar dígito verificador |
+| CPF | 11 dígitos, validar dígito verificador. **Dado pessoal:** fora de logs e de mensagens de erro |
 | Datas | XML com fuso → `timestamptz`; CSV aceita `dd/MM/yyyy` ou `yyyy-MM-dd` |
 | Números | CSV com vírgula decimal, sem separador de milhar |
-| Unidades | Maiúsculas, sem espaços, tabela de sinônimos (`UN`, `UND`, `UNID` → `UN`). Sem conversão entre unidades no MVP |
-| GTIN | `SEM GTIN` e vazio → `null` |
-| Texto | `trim`, espaços colapsados; original preservado no arquivo |
+| Unidades | Maiúsculas, sem espaços, tabela de sinônimos (`UND`, `UNI`, `UNID`, `UNIDADE` → `UN`). Sem conversão entre unidades no MVP |
+| GTIN | `SEM GTIN`, vazio, só zeros ou com dígito verificador errado → `null`. Não rejeita a nota: o campo só serve para casar itens |
+| Texto | `trim`, espaços colapsados, vazio → `null`; original preservado no arquivo |
 | Número do pedido | `trim`, maiúsculas, zeros à esquerda preservados |
 
 ### CNPJ alfanumérico

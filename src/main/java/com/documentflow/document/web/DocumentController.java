@@ -3,9 +3,11 @@ package com.documentflow.document.web;
 import com.documentflow.document.application.DocumentService;
 import com.documentflow.document.application.DocumentView;
 import com.documentflow.document.domain.DocumentStatus;
+import com.documentflow.document.DocumentIssue;
 import com.documentflow.document.DocumentType;
 import com.documentflow.shared.security.Authz;
 import com.documentflow.shared.web.PageResponse;
+import com.documentflow.shared.web.Period;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -57,7 +59,7 @@ class DocumentController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @PageableDefault(size = 20) Pageable pageable) {
-        return documents.list(new DocumentService.Filter(status, type, companyId, from, to), pageable);
+        return documents.list(new DocumentService.Filter(status, type, companyId, new Period(from, to)), pageable);
     }
 
     @GetMapping("/{id}")
@@ -71,6 +73,13 @@ class DocumentController {
     PageResponse<DocumentService.StatusChangeView> history(@PathVariable UUID id,
             @PageableDefault(size = 20) Pageable pageable) {
         return documents.history(id, pageable);
+    }
+
+    /** Todos os problemas que fizeram o documento ser rejeitado; o {@code statusReason} traz só o resumo. */
+    @GetMapping("/{id}/issues")
+    @PreAuthorize(Authz.ANY_MEMBER)
+    PageResponse<DocumentIssue> issues(@PathVariable UUID id, @PageableDefault(size = 20) Pageable pageable) {
+        return documents.issues(id, pageable);
     }
 
     /** 202: o documento voltou para a fila. */

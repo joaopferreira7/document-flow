@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Documento inventado para teste. Nenhuma empresa, pessoa ou assinatura aqui é real. -->
+<nfeProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe Id="NFe35260900012345678909559200000000151202609100" versao="4.00">
+      <ide>
+        <cUF>35</cUF><cNF>20260910</cNF><natOp>Venda de mercadoria</natOp><mod>55</mod><serie>920</serie><nNF>15</nNF>
+        <dhEmi>2026-09-10T10:15:00-03:00</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>3550308</cMunFG><tpImp>1</tpImp><tpEmis>1</tpEmis>
+        <cDV>0</cDV><tpAmb>1</tpAmb><finNFe>1</finNFe><indFinal>0</indFinal><indPres>9</indPres><procEmi>0</procEmi><verProc>exemplo</verProc>
+      </ide>
+      <emit>
+        <CPF>12345678909</CPF>
+        <xNome>Produtor Rural de Exemplo</xNome>
+        <enderEmit>
+          <xLgr>Rua de Exemplo</xLgr><nro>100</nro><xBairro>Centro</xBairro><cMun>3550308</cMun><xMun>São Paulo</xMun>
+          <UF>SP</UF><CEP>01001000</CEP><cPais>1058</cPais><xPais>Brasil</xPais>
+        </enderEmit>
+        <IE>111111111111</IE><CRT>3</CRT>
+      </emit>
+      <dest>
+        <CNPJ>11222333000181</CNPJ>
+        <xNome>Empresa Exemplo Ltda</xNome>
+        <enderDest>
+          <xLgr>Rua de Exemplo</xLgr><nro>100</nro><xBairro>Centro</xBairro><cMun>3550308</cMun><xMun>São Paulo</xMun>
+          <UF>SP</UF><CEP>01001000</CEP><cPais>1058</cPais><xPais>Brasil</xPais>
+        </enderDest>
+        <indIEDest>1</indIEDest><IE>222222222222</IE>
+      </dest>
+      <det nItem="1">
+        <prod>
+          <cProd>TOM</cProd>
+          <cEAN>SEM GTIN</cEAN>
+          <xProd>Tomate italiano</xProd>
+          <NCM>07020000</NCM>
+          <CFOP>5102</CFOP>
+          <uCom>KG</uCom>
+          <qCom>180.5000</qCom>
+          <vUnCom>4.2000000000</vUnCom>
+          <vProd>758.10</vProd>
+          <cEANTrib>SEM GTIN</cEANTrib>
+          <uTrib>KG</uTrib>
+          <qTrib>180.5000</qTrib>
+          <vUnTrib>4.2000000000</vUnTrib>
+          <indTot>1</indTot>
+        </prod>
+        <imposto>
+          <ICMS>
+            <ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC><vBC>758.10</vBC><pICMS>18.0000</pICMS><vICMS>0.00</vICMS></ICMS00>
+          </ICMS>
+        </imposto>
+      </det>
+      <total>
+        <ICMSTot>
+          <vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST>
+          <vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>758.10</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg>
+          <vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS>
+          <vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>758.10</vNF>
+        </ICMSTot>
+      </total>
+      <transp><modFrete>0</modFrete></transp>
+      <pag><detPag><tPag>15</tPag><vPag>758.10</vPag></detPag></pag>
+      <infAdic><infCpl>Documento sem valor fiscal, gerado para teste.</infCpl></infAdic>
+    </infNFe>
+    <Signature xmlns="http://www.w3.org/2000/09/xmldsig#">
+      <SignedInfo><Reference URI="#NFe35260900012345678909559200000000151202609100"><DigestValue>AAAAAAAAAAAAAAAAAAAAAAAAAAA=</DigestValue></Reference></SignedInfo>
+      <SignatureValue>AAAA</SignatureValue>
+    </Signature>
+  </NFe>
+  <protNFe versao="4.00">
+    <infProt>
+      <tpAmb>1</tpAmb><verAplic>exemplo</verAplic><chNFe>35260900012345678909559200000000151202609100</chNFe><dhRecbto>2026-09-10T10:15:00-03:00</dhRecbto>
+      <nProt>135260000000015</nProt><digVal>AAAAAAAAAAAAAAAAAAAAAAAAAAA=</digVal><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo>
+    </infProt>
+  </protNFe>
+</nfeProc>

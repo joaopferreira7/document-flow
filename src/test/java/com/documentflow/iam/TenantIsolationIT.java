@@ -12,6 +12,8 @@ import com.documentflow.registry.persistence.CompanyRepository;
 import com.documentflow.shared.taxid.Cnpj;
 import com.documentflow.shared.tenant.TenantContext;
 import com.documentflow.support.ApiIntegrationTest;
+import com.documentflow.support.NfeXml;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
@@ -96,11 +98,47 @@ class TenantIsolationIT extends ApiIntegrationTest {
     void anotherOrganizationsDocumentIsNotFoundEverywhere() throws Exception {
         String documentOfB = uploadOk(b, nfeXml());
 
-        for (String path : new String[] {"", "/history", "/content"}) {
+        for (String path : new String[] {"", "/history", "/content", "/issues"}) {
             mvc.perform(as(a, get("/api/v1/documents/" + documentOfB + path))).andExpect(status().isNotFound());
         }
         mvc.perform(as(a, post("/api/v1/documents/" + documentOfB + "/reprocess"))).andExpect(status().isNotFound());
         mvc.perform(as(a, get("/api/v1/documents"))).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void anotherOrganizationsInvoicesAndSuppliersAreNotFoundEverywhere() throws Exception {
+        uploadAndProcess(b, nfeXml());
+        String invoiceOfB = firstIdIn(b, "/api/v1/invoices");
+        String supplierOfB = firstIdIn(b, "/api/v1/suppliers");
+
+        for (String path : new String[] {"/invoices/" + invoiceOfB, "/invoices/" + invoiceOfB + "/sources",
+                "/suppliers/" + supplierOfB}) {
+            mvc.perform(as(a, get("/api/v1" + path))).andExpect(status().isNotFound());
+            mvc.perform(as(b, get("/api/v1" + path))).andExpect(status().isOk());
+        }
+        mvc.perform(as(a, get("/api/v1/invoices"))).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(as(a, get("/api/v1/invoices?supplierId=" + supplierOfB)))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(as(a, get("/api/v1/suppliers"))).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    /** O fornecedor é gravado por SQL nativo, que o filtro do Hibernate não alcança. */
+    @Test
+    void theSameInvoiceAndSupplierBelongToEachOrganizationSeparately() throws Exception {
+        Session first = register("Nota Igual A");
+        Session second = register("Nota Igual B");
+        NfeXml nfe = new NfeXml().issuedAt("2026-01-10T10:00:00-03:00");
+        uploadAndProcess(first, nfe.bytes());
+
+        uploadAndProcess(second, nfe.issuer(NfeXml.SUPPLIER, "Outro Nome").bytes());
+        uploadAndProcess(second, NfeXml.cancellation(nfe.key()).getBytes(StandardCharsets.UTF_8));
+
+        mvc.perform(as(first, get("/api/v1/invoices"))).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.content[0].supplier.legalName").value(NfeXml.SUPPLIER_NAME));
+        mvc.perform(as(second, get("/api/v1/invoices"))).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.content[0].supplier.legalName").value("Outro Nome"));
     }
 
     /** O mesmo arquivo em outra organização não é duplicado: responder 409 vazaria o id alheio. */

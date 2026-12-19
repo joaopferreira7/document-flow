@@ -14,14 +14,11 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 class OrphanCleanupIT extends ApiIntegrationTest {
 
     @Autowired
     private OrphanCleanup cleanup;
-    @Autowired
-    private JdbcClient jdbc;
 
     @Test
     void onlyOldFilesThatNoDocumentPointsToAreRemoved() throws Exception {

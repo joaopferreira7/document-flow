@@ -8,6 +8,8 @@ spring:
     password: ${RABBITMQ_PASSWORD:documentflow_dev}
 
 documentflow:
+  ingestion:
+    accept-test-environment: true
   security:
     jwt:
       allow-ephemeral-key: true

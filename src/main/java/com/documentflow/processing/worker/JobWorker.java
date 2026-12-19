@@ -117,7 +117,7 @@ public class JobWorker {
             log.info("Job {} recusado: {}", job.id(), e.code());
             ifStillOwner(claim, () -> {
                 store.finish(job.id(), "FAILED", e.code(), e.getMessage(), clock.instant());
-                handler.rejected(job, e.getMessage());
+                handler.rejected(job, e);
             });
         } catch (Exception e) {
             // só o tipo da exceção: a mensagem pode repetir conteúdo do documento

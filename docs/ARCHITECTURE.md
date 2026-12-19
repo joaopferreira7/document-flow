@@ -100,7 +100,7 @@ API e workers são o mesmo artefato. A propriedade `documentflow.worker.enabled`
 | `reconciliation` | Vínculos, regras, divergências (outro `JobHandler`) | `processing`, `records`, `registry`, `document` |
 | `reporting` | Resumos e exportações (somente leitura) | `reconciliation`, `records`, `registry` |
 | `audit` | Trilha de auditoria | — |
-| `shared` | Contexto de tenant, erros, CNPJ, segurança comum | — |
+| `shared` | Contexto de tenant, erros, CNPJ, CPF e chave de acesso, leitura segura de XML, segurança comum | — |
 
 Todos podem usar `shared` e `audit`. Não há ciclos: `processing` não conhece ingestão nem conferência, só chama o `JobHandler` do tipo do job. Quando um módulo precisa avisar outro que está "acima" dele, publica um **evento** (`DocumentUploaded`, `DocumentReprocessRequested`) tratado na mesma transação para criar o job.
 
@@ -119,12 +119,12 @@ document-flow/
     ├── main/
     │   ├── java/com/documentflow/
     │   │   ├── DocumentFlowApplication.java
-    │   │   ├── shared/            (tenant, error, security, taxid, logging, config)
+    │   │   ├── shared/            (tenant, error, security, taxid, xml, web, persistence, logging, config)
     │   │   ├── iam/
     │   │   ├── registry/
     │   │   ├── document/
     │   │   │   ├── DocumentUploaded.java      ← API pública do módulo na raiz
-    │   │   │   ├── DocumentQueryService.java
+    │   │   │   ├── DocumentProcessing.java
     │   │   │   ├── web/           (controllers, DTOs de request/response)
     │   │   │   ├── application/   (casos de uso, transações)
     │   │   │   ├── domain/        (entidades, enums, regras de estado)
@@ -133,7 +133,7 @@ document-flow/
     │   │   ├── records/
     │   │   ├── processing/        (job, relay, consumidor, recuperação)
     │   │   ├── ingestion/
-    │   │   │   └── parser/        (nfe, csv, danfe)
+    │   │   │   └── parser/        (nfe; csv na Fase 5, danfe na Fase 7)
     │   │   ├── reconciliation/
     │   │   │   ├── matching/
     │   │   │   └── rules/
@@ -157,8 +157,9 @@ Convenções:
 
 ```java
 interface DocumentParser {
-    boolean supports(DocumentType type);
-    ParseResult parse(InputStream content);   // dados normalizados ou lista de erros
+    DocumentType type();
+    String version();                         // fica gravada no documento
+    ParseResult parse(InputStream content);   // dados normalizados ou lista de problemas
 }
 
 interface ValidationRule {
@@ -200,13 +201,26 @@ sequenceDiagram
 
 ### Etapas
 1. **Recebimento:** grava numa área temporária calculando o SHA-256, valida e só então move para o lugar definitivo, sem sobrescrever. Se a transação falhar, o arquivo é apagado na hora; órfãos de uma queda da aplicação ficam para a limpeza periódica (Fase 3).
-2. **Classificação:** feita já no recebimento, para o documento nascer com tipo. XML pelo elemento raiz (`nfeProc`, `procEventoNFe`), lido com DTD desligada e sem percorrer o resto; CSV pelo tipo informado; PDF como DANFE. O processamento (Fase 4) revalida o conteúdo.
-3. **Extração:** o parser lê o arquivo fora de transação.
-4. **Validação:** campos obrigatórios, dígitos verificadores, soma dos itens × total, NF autorizada, ambiente de produção (homologação aceita apenas em `local`/`test`).
+2. **Classificação:** feita já no recebimento, para o documento nascer com tipo. XML pelo elemento raiz (`nfeProc`, `procEventoNFe`), lido com DTD desligada e sem percorrer o resto; CSV pelo tipo informado; PDF como DANFE. O processamento lê o arquivo inteiro e confere tudo de novo.
+3. **Extração:** o parser lê o arquivo fora de transação, depois de conferido o SHA-256.
+4. **Validação:** escopo, campos obrigatórios, dígitos verificadores, soma dos itens × total, NF autorizada, ambiente de produção (homologação só é aceita no perfil `local`). Detalhes em [Leitura da NF-e](#leitura-da-nf-e).
 5. **Normalização:** ver [DATABASE §5](DATABASE.md#5-normalização).
 6. **Persistência:** *upsert* pela chave de negócio, preservando os IDs de itens para não perder vínculos manuais.
 7. **Conferência:** vinculação, depois regras.
 8. **Resultado:** divergências criadas, atualizadas ou encerradas.
+
+### Leitura da NF-e
+
+- **Só o que interessa, numa passada.** O parser declara os campos que quer e pula o resto sem ocupar memória. Um campo novo no leiaute não quebra a leitura.
+- **Quatro conferências, nesta ordem:** o XML é legível; a nota está no escopo; os campos estão preenchidos; os dados concordam entre si. A que falhar encerra a leitura. Nos campos, todos os problemas aparecem de uma vez, em `GET /documents/{id}/issues`; o `statusReason` do documento traz só o resumo.
+- **Fora do escopo é `REJECTED` com motivo próprio:** outro modelo (NFC-e), devolução, complementar, ajuste, nota de entrada (nela quem emite é o comprador, e não há fornecedor para conferir), homologação, nota não autorizada, destinatário sem CNPJ e eventos que não são cancelamento, como a carta de correção.
+- **A chave de acesso é remontada** com os campos da nota e comparada com a do arquivo e a do protocolo. A soma dos itens tem de ser exatamente o total dos produtos, como a SEFAZ exige; brinde e serviço não entram nela.
+- **A nota tem de ser para uma empresa ativa da organização.** Se não for, o motivo diz qual CNPJ falta. Cadastrada ou reativada a empresa, basta reprocessar.
+- **A primeira versão vence.** Outro arquivo com a mesma chave nunca altera a nota: fica em `invoice_source`, com a marca de que o conteúdo confere ou não. Só o documento de origem atualiza os dados ao ser reprocessado.
+- **A ordem de chegada não muda o resultado.** O cancelamento pode vir antes, depois ou junto com a nota. O que depende de outro documento é decidido sob um *advisory lock* por chave de acesso. Há testes que seguram a primeira transação aberta até a segunda esperar por ela.
+- **Reprocessar nunca apaga o que foi importado.** Se o documento passar a ser rejeitado (a empresa foi desativada, por exemplo), a nota continua como estava.
+- **Fornecedores nascem na importação,** por CNPJ ou CPF. Vale o nome da nota emitida mais recentemente, seja qual for a ordem em que elas são importadas.
+- **Quando um parser mudar,** `document.extractor_version` diz quais documentos foram lidos pela versão antiga. Reprocesse primeiro o documento de origem e depois os reenvios, porque a comparação é com o que está gravado. As NF-e processadas antes da Fase 4 estão nesse caso: continuam `PROCESSED`, sem nota, até um OWNER ou ADMIN reprocessá-las.
 
 ### Estados do documento
 
@@ -257,7 +271,7 @@ Conferências da mesma empresa são serializadas por *advisory lock* do PostgreS
 - **Tempos:** relay a cada 2 s; reaviso após 5 min sem posse; job preso após 5 min. Todos configuráveis em `documentflow.processing.*`.
 - **Filas:** `documentflow.jobs` e `documentflow.jobs.dead`, duráveis e do tipo *quorum*. O aviso só conta como entregue com *publisher confirm*.
 - **Métricas:** `documentflow.jobs{status}` e `documentflow.jobs.oldest.pending.age`, no Micrometer (ainda não expostas por HTTP).
-- **Passo atual da importação:** relê o arquivo e confere tamanho e SHA-256. `PROCESSED` significa "arquivo íntegro"; a extração chega na Fase 4.
+- **Importação:** relê o arquivo, confere tamanho e SHA-256 e chama o parser do tipo. CSV e PDF ainda não têm parser: para eles, `PROCESSED` significa só "arquivo íntegro".
 - **Limpeza:** a cada hora, apaga arquivos sem documento e temporários de envio com mais de 1 h.
 - **Relay:** publica jobs `PENDING` com `next_attempt_at` vencido e ainda não despachados; republica se o despacho for antigo demais (cobre perda no broker).
 - **Posse:** `UPDATE ... SET status='RUNNING' WHERE id=? AND status='PENDING'`. Zero linhas significa mensagem repetida: confirma e ignora.
@@ -296,8 +310,8 @@ RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-au
 | Ameaça | Controle |
 |---|---|
 | Tipo falsificado | Lista de permissão + detecção pelo conteúdo; a extensão precisa concordar e o `Content-Type` do cliente é ignorado |
-| XXE e *billion laughs* | DTD e entidades externas **desabilitadas**; `DOCTYPE` rejeitado |
-| Esgotamento de recursos | XML até 2 MB; CSV até 10 MB e 10 mil linhas; PDF até 10 MB e 50 páginas; tempo limite de parsing |
+| XXE e *billion laughs* | DTD e entidades externas **desabilitadas**; `DOCTYPE` rejeitado. O envio e o parser usam a mesma configuração (`SecureXml`) |
+| Esgotamento de recursos | XML até 2 MB, com no máximo 990 itens e 120 parcelas (os limites do leiaute); CSV até 10 MB e 10 mil linhas; PDF até 10 MB e 50 páginas; tempo limite de parsing |
 | *Path traversal* | Chave de armazenamento gerada; nome original é só metadado, e nome com barra, caractere de controle ou marca de direção é recusado |
 | Execução ou XSS no download | Arquivos fora da raiz web; `Content-Disposition: attachment`; `nosniff` |
 | **Injeção de fórmula em CSV exportado** | Neutralizar células iniciadas por `=`, `+`, `-`, `@`, tab ou quebra de linha (texto, não números) |
@@ -311,7 +325,7 @@ A assinatura digital do XML **não é verificada** no MVP: o sistema não atesta
 - Segredos por variáveis de ambiente; `.env` fora do Git; chaves JWT nunca no repositório.
 - Actuator expõe apenas `health` publicamente; Swagger desligado ou autenticado em produção.
 - CORS restrito; cabeçalhos de segurança; erros sem stack trace.
-- Logs sem senhas, tokens, conteúdo de documentos ou CPF.
+- Logs sem senhas, tokens, conteúdo de documentos, CPF ou chave de acesso (a de um produtor rural contém o CPF dele). As mensagens de erro de um documento dizem qual campo está errado, e não o valor lido; a exceção é o CNPJ do destinatário que falta cadastrar.
 - Dependabot e varredura de vulnerabilidades no CI.
 - LGPD: CPF e nomes podem aparecer em documentos; definir retenção e exclusão por organização. O prazo de guarda fiscal (referência usual: 5 anos) deve ser confirmado com um contador antes de automatizar qualquer expurgo.
 - **Nunca** versionar documentos reais como massa de teste.
@@ -324,9 +338,9 @@ Base `/api/v1`, paginação em todas as listagens, erros em `ProblemDetail`, `X-
 |---|---|
 | Autenticação | `POST /auth/register` · `/login` · `/refresh` · `/logout` · `/switch-organization` |
 | Membros | `GET/PATCH /members` · `GET/POST /invitations` · `POST /invitations/accept` |
-| Cadastros | `/companies` · `/suppliers` · `/suppliers/{id}/item-codes` |
-| Documentos | `POST/GET /documents` · `GET /documents/{id}` · `/content` · `/history` · `POST /documents/{id}/reprocess` |
-| Registros | `GET /invoices` · `/purchase-orders` · `/payments` · `GET /csv-templates/{type}` |
+| Cadastros | `/companies` · `GET /suppliers` · `/suppliers/{id}` · `/suppliers/{id}/item-codes` |
+| Documentos | `POST/GET /documents` · `GET /documents/{id}` · `/content` · `/history` · `/issues` · `POST /documents/{id}/reprocess` |
+| Registros | `GET /invoices` · `/invoices/{id}` · `/invoices/{id}/sources` · `/purchase-orders` · `/payments` · `GET /csv-templates/{type}` |
 | Vínculos | `POST/DELETE /links/invoice-orders` · `/links/invoice-items` · `/links/payments` |
 | Conferência | `GET /findings` · `GET/PATCH /findings/{id}` · `GET/PUT /rules` · `POST /reconciliations` |
 | Relatórios | `GET /reports/summary` · `/reports/findings.csv` |

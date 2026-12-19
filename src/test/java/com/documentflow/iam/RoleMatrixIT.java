@@ -19,7 +19,6 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -28,7 +27,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-/** Matriz de perfis (REQUIREMENTS, seção 1.1) contra cada endpoint da Fase 1. */
+/** Matriz de perfis (REQUIREMENTS, seção 1.1) contra cada endpoint. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RoleMatrixIT extends ApiIntegrationTest {
 
@@ -44,8 +43,8 @@ class RoleMatrixIT extends ApiIntegrationTest {
     private String companyId;
     private String viewerMembershipId;
     private String documentId;
-    @Autowired
-    private JdbcClient jdbc;
+    private String invoiceId;
+    private String supplierId;
 
     @BeforeAll
     void createOneMemberPerRole() throws Exception {
@@ -56,7 +55,9 @@ class RoleMatrixIT extends ApiIntegrationTest {
         sessions = Map.of("OWNER", owner, "ADMIN", admin, "ANALYST", analyst, "VIEWER", viewer);
         companyId = companyIdOf(owner);
         viewerMembershipId = membershipIdOf(owner, viewer.email());
-        documentId = uploadOk(owner, nfeXml());
+        documentId = uploadAndProcess(owner, nfeXml());
+        invoiceId = firstIdIn(owner, "/api/v1/invoices");
+        supplierId = firstIdIn(owner, "/api/v1/suppliers");
     }
 
     Stream<Arguments> matrix() {
@@ -71,12 +72,18 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 new Endpoint("GET /companies/{id}", ALL),
                 new Endpoint("POST /companies", MANAGERS),
                 new Endpoint("PATCH /companies/{id}", MANAGERS),
+                new Endpoint("GET /suppliers", ALL),
+                new Endpoint("GET /suppliers/{id}", ALL),
                 new Endpoint("POST /documents", OPERATORS),
                 new Endpoint("GET /documents", ALL),
                 new Endpoint("GET /documents/{id}", ALL),
                 new Endpoint("GET /documents/{id}/history", ALL),
+                new Endpoint("GET /documents/{id}/issues", ALL),
                 new Endpoint("GET /documents/{id}/content", ALL),
-                new Endpoint("POST /documents/{id}/reprocess", OPERATORS));
+                new Endpoint("POST /documents/{id}/reprocess", OPERATORS),
+                new Endpoint("GET /invoices", ALL),
+                new Endpoint("GET /invoices/{id}", ALL),
+                new Endpoint("GET /invoices/{id}/sources", ALL));
         return endpoints.stream().flatMap(e -> ALL.stream().sorted()
                 .map(role -> Arguments.of(e.name(), role, e.allowed().contains(role))));
     }
@@ -120,11 +127,17 @@ class RoleMatrixIT extends ApiIntegrationTest {
             case "POST /companies" -> json(post("/api/v1/companies"),
                     "{\"taxId\": \"%s\", \"legalName\": \"Filial\"}".formatted(randomCnpj()));
             case "PATCH /companies/{id}" -> patchJson("/api/v1/companies/" + companyId, "{\"tradeName\": \"Matriz\"}");
+            case "GET /suppliers" -> get("/api/v1/suppliers");
+            case "GET /suppliers/{id}" -> get("/api/v1/suppliers/" + supplierId);
             case "GET /documents" -> get("/api/v1/documents");
             case "GET /documents/{id}" -> get("/api/v1/documents/" + documentId);
             case "GET /documents/{id}/history" -> get("/api/v1/documents/" + documentId + "/history");
+            case "GET /documents/{id}/issues" -> get("/api/v1/documents/" + documentId + "/issues");
             case "GET /documents/{id}/content" -> get("/api/v1/documents/" + documentId + "/content");
             case "POST /documents/{id}/reprocess" -> post("/api/v1/documents/" + documentId + "/reprocess");
+            case "GET /invoices" -> get("/api/v1/invoices");
+            case "GET /invoices/{id}" -> get("/api/v1/invoices/" + invoiceId);
+            case "GET /invoices/{id}/sources" -> get("/api/v1/invoices/" + invoiceId + "/sources");
             default -> throw new IllegalArgumentException(endpoint);
         };
     }

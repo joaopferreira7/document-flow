@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /**
  * Arquivo enviado. O conteúdo original nunca muda: só o estado.
- * {@code companyId} fica vazio até o processamento descobrir a empresa (Fase 4).
+ * O que só a leitura descobre (empresa, chave de acesso, versão do extrator) fica vazio até lá.
  */
 @Entity
 @Table(name = "document")
@@ -50,6 +50,12 @@ public class Document extends TenantEntity {
     @Column(name = "storage_key", nullable = false, length = 100, updatable = false)
     private String storageKey;
 
+    @Column(name = "related_access_key", length = 44)
+    private String relatedAccessKey;
+
+    @Column(name = "extractor_version", length = 20)
+    private String extractorVersion;
+
     @Version
     private long version;
 
@@ -78,8 +84,27 @@ public class Document extends TenantEntity {
         this.statusReason = reason;
     }
 
+    /** O que a leitura do conteúdo descobriu. A empresa pode continuar desconhecida. */
+    public void describeContent(UUID companyId, String accessKey, String extractorVersion) {
+        this.companyId = companyId;
+        this.relatedAccessKey = accessKey;
+        this.extractorVersion = extractorVersion;
+    }
+
+    public void assignCompany(UUID companyId) {
+        this.companyId = companyId;
+    }
+
     public UUID getCompanyId() {
         return companyId;
+    }
+
+    public String getRelatedAccessKey() {
+        return relatedAccessKey;
+    }
+
+    public String getExtractorVersion() {
+        return extractorVersion;
     }
 
     public UUID getUploadedBy() {

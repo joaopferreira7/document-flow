@@ -1,6 +1,6 @@
 /**
- * Importação dos arquivos enviados. Por enquanto só confere que o arquivo guardado é o que foi
- * enviado; os parsers de XML, CSV e PDF chegam na Fase 4.
+ * Importação dos arquivos enviados: lê, valida, normaliza e manda gravar. Hoje lê NF-e e o cancelamento
+ * dela; CSV chega na Fase 5.
  * Responsabilidades e dependências em docs/ARCHITECTURE.md, seção 4.
  */
 package com.documentflow.ingestion;
