@@ -1,5 +1,5 @@
 /**
- * Empresas, fornecedores e de-para de itens. Começa na Fase 1.
+ * Empresas e fornecedores. O de-para de itens chega na Fase 5.
  * Responsabilidades e dependências em docs/ARCHITECTURE.md, seção 4.
  */
 package com.documentflow.registry;

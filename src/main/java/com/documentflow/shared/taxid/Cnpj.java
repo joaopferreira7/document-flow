@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * As 12 primeiras posições aceitam 0-9 e A-Z; os 2 dígitos verificadores continuam numéricos.
  * Cada caractere vale seu código ASCII menos 48, e o cálculo segue o módulo 11 de sempre.
  */
-public record Cnpj(String value) {
+public record Cnpj(String value) implements TaxId {
 
     private static final Pattern SHAPE = Pattern.compile("[0-9A-Z]{12}[0-9]{2}");
     private static final int[] W1 = {5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2};
@@ -53,7 +53,13 @@ public record Cnpj(String value) {
         return rest < 2 ? 0 : 11 - rest;
     }
 
+    @Override
+    public Type type() {
+        return Type.CNPJ;
+    }
+
     /** 12.ABC.345/01DE-35 */
+    @Override
     public String formatted() {
         return value.substring(0, 2) + "." + value.substring(2, 5) + "." + value.substring(5, 8) + "/"
                 + value.substring(8, 12) + "-" + value.substring(12);

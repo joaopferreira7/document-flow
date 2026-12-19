@@ -2,12 +2,12 @@ package com.documentflow.document.application;
 
 import com.documentflow.document.DocumentType;
 import com.documentflow.shared.error.ApiException;
+import com.documentflow.shared.xml.SecureXml;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -31,7 +31,6 @@ public class FileInspector {
             + "com a extensão correspondente ao conteúdo.";
 
     private final Tika tika = new Tika();
-    private final XMLInputFactory xmlFactory = secureXmlFactory();
 
     public record Inspection(DocumentType type, String contentType) {
     }
@@ -84,7 +83,7 @@ public class FileInspector {
     /** Lê só até a raiz. DOCTYPE é recusado antes de qualquer entidade ser expandida. */
     private DocumentType xmlType(Path file) throws IOException {
         try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
-            XMLStreamReader reader = xmlFactory.createXMLStreamReader(in);
+            XMLStreamReader reader = SecureXml.open(in);
             try {
                 while (reader.hasNext()) {
                     int event = reader.next();
@@ -150,12 +149,5 @@ public class FileInspector {
 
     private static ApiException tooLarge(String message) {
         return new ApiException(HttpStatus.CONTENT_TOO_LARGE, message);
-    }
-
-    private static XMLInputFactory secureXmlFactory() {
-        XMLInputFactory factory = XMLInputFactory.newDefaultFactory();
-        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-        return factory;
     }
 }

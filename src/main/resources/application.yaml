@@ -27,6 +27,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      # uma nota pode ter centenas de itens
+      hibernate.jdbc.batch_size: 50
 
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
@@ -68,6 +71,9 @@ management:
 documentflow:
   storage:
     root: ${STORAGE_PATH:./data/files}
+  ingestion:
+    # nota do ambiente de homologação da SEFAZ não tem valor fiscal
+    accept-test-environment: false
   security:
     jwt:
       private-key: ${JWT_PRIVATE_KEY:}

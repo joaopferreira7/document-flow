@@ -1,12 +1,15 @@
 package com.documentflow.document.application;
 
 import com.documentflow.audit.AuditLog;
+import com.documentflow.document.DocumentIssue;
 import com.documentflow.document.DocumentReprocessRequested;
 import com.documentflow.document.DocumentUploaded;
 import com.documentflow.document.domain.Document;
 import com.documentflow.document.domain.DocumentStatus;
+import com.documentflow.document.domain.RecordedIssue;
 import com.documentflow.document.DocumentType;
 import com.documentflow.document.persistence.DocumentRepository;
+import com.documentflow.document.persistence.RecordedIssueRepository;
 import com.documentflow.document.persistence.StatusChangeRepository;
 import com.documentflow.document.storage.FileStorage;
 import com.documentflow.document.storage.FileTooLargeException;
@@ -15,13 +18,12 @@ import com.documentflow.shared.error.ApiException;
 import com.documentflow.shared.persistence.Ids;
 import com.documentflow.shared.security.CurrentUser;
 import com.documentflow.shared.web.PageResponse;
+import com.documentflow.shared.web.Period;
 import jakarta.persistence.criteria.Predicate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,11 +47,10 @@ import org.springframework.web.multipart.MultipartFile;
 public class DocumentService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
-    /** Os usuários são do Brasil: o filtro por período usa o dia no horário de Brasília. */
-    private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
 
     private final DocumentRepository documents;
     private final StatusChangeRepository history;
+    private final RecordedIssueRepository issues;
     private final StatusRecorder statusRecorder;
     private final FileStorage storage;
     private final FileInspector inspector;
@@ -57,11 +58,12 @@ public class DocumentService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    DocumentService(DocumentRepository documents, StatusChangeRepository history, StatusRecorder statusRecorder,
-            FileStorage storage, FileInspector inspector, AuditLog audit, ApplicationEventPublisher events,
-            TransactionTemplate tx) {
+    DocumentService(DocumentRepository documents, StatusChangeRepository history, RecordedIssueRepository issues,
+            StatusRecorder statusRecorder, FileStorage storage, FileInspector inspector, AuditLog audit,
+            ApplicationEventPublisher events, TransactionTemplate tx) {
         this.documents = documents;
         this.history = history;
+        this.issues = issues;
         this.statusRecorder = statusRecorder;
         this.storage = storage;
         this.inspector = inspector;
@@ -70,7 +72,7 @@ public class DocumentService {
         this.tx = tx;
     }
 
-    public record Filter(DocumentStatus status, DocumentType type, UUID companyId, LocalDate from, LocalDate to) {
+    public record Filter(DocumentStatus status, DocumentType type, UUID companyId, Period period) {
     }
 
     public record StatusChangeView(DocumentStatus fromStatus, DocumentStatus toStatus, String reason,
@@ -159,9 +161,6 @@ public class DocumentService {
 
     @Transactional(readOnly = true)
     public PageResponse<DocumentView> list(Filter filter, Pageable pageable) {
-        if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Período inválido: 'from' é depois de 'to'.");
-        }
         // ordem fixa; o desempate por id mantém a paginação estável
         Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
@@ -180,6 +179,14 @@ public class DocumentService {
                 Sort.by("seq"));
         return PageResponse.of(history.findByDocumentId(id, page), c -> new StatusChangeView(c.getFromStatus(),
                 c.getToStatus(), c.getReason(), c.getActorUserId(), c.getOccurredAt()));
+    }
+
+    /** Por que o documento foi rejeitado, item a item (RF-026). Vazio se ele não foi rejeitado pelo conteúdo. */
+    @Transactional(readOnly = true)
+    public PageResponse<DocumentIssue> issues(UUID id, Pageable pageable) {
+        find(id);
+        return PageResponse.of(issues.findByDocumentIdOrderBySeq(id,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())), RecordedIssue::toIssue);
     }
 
     /** Download do original; fica na auditoria (RF-052). */
@@ -213,11 +220,11 @@ public class DocumentService {
             if (f.companyId() != null) {
                 where.add(cb.equal(root.get("companyId"), f.companyId()));
             }
-            if (f.from() != null) {
-                where.add(cb.greaterThanOrEqualTo(root.get("createdAt"), f.from().atStartOfDay(ZONE).toInstant()));
+            if (f.period().start() != null) {
+                where.add(cb.greaterThanOrEqualTo(root.get("createdAt"), f.period().start()));
             }
-            if (f.to() != null) {
-                where.add(cb.lessThan(root.get("createdAt"), f.to().plusDays(1).atStartOfDay(ZONE).toInstant()));
+            if (f.period().end() != null) {
+                where.add(cb.lessThan(root.get("createdAt"), f.period().end()));
             }
             return cb.and(where.toArray(Predicate[]::new));
         };
