@@ -91,7 +91,7 @@ Destino decidido em 20/12/2026: **demonstração pública de portfólio, só com
 - [ ] Backup e restauração testados; retenção e LGPD
 - [ ] Deploy com TLS; Swagger desligado ou autenticado (hoje responde também no perfil `prod`)
 
-**Row-Level Security (20/12/2026):** migração V11. `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 310 de integração). A V11 foi aplicada sobre uma cópia do volume existente (versão 6 para 11, dados preservados) e a demo passou por cima, com a imagem em Java 21. O CI ainda não rodou.
+**Row-Level Security (20/12/2026):** migração V11. `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 310 de integração). A V11 foi aplicada sobre uma cópia do volume existente (versão 6 para 11, dados preservados) e a demo passou por cima, com a imagem em Java 21. Confirmado no GitHub Actions (Java 21) no commit `560444e`.
 
 A decidir com o dono do projeto antes das partes seguintes: se o Swagger fica público na demonstração; se o ClamAV cabe na hospedagem escolhida; e, com cadastro aberto, como lidar com quem enviar documento real (aviso, limpeza periódica ou cadastro fechado). A parte de segurança começa pelo teto de memória na leitura do PDF e pela varredura de dependências e imagem no CI, que não dependem dessas respostas.
 
