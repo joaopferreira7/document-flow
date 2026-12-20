@@ -332,6 +332,13 @@ class LinkingIT extends ApiIntegrationTest {
         assertThat(itemLinks()).hasSize(2);
         assertThat(paymentLinks()).extracting(l -> l.get("matchMethod"))
                 .containsExactlyInAnyOrder("ACCESS_KEY", "INVOICE_NUMBER");
+        mvc.perform(as(owner, get("/api/v1/findings?status=OPEN"))).andExpect(jsonPath("$.totalElements").value(0));
+
+        // o cancelamento confere sozinho: a nota já estava paga, e o pedido vencido fica sem nota
+        uploadAndProcess(owner, fixture("nfe/cancelamento.xml"));
+
+        assertThat(this.<List<String>>read(get("/api/v1/findings?status=OPEN"), "$.content[*].ruleCode"))
+                .containsExactlyInAnyOrder("CANCELLED_INVOICE_PAID", "ORDER_NOT_INVOICED");
     }
 
     private byte[] fixture(String name) throws Exception {

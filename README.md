@@ -8,7 +8,7 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**Fase 5, pedidos e pagamentos.** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; e o sistema vincula a nota ao pedido, item a item, e o pagamento à nota, em qualquer ordem de chegada. O que não serve é rejeitado com a lista dos problemas. Apontar o que não bate é a próxima fase; do PDF o sistema só confere que o arquivo está íntegro. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
+**Fase 6, motor de conferência.** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o sistema vincula a nota ao pedido e o pagamento à nota; e 17 regras apontam o que não bate, com o valor esperado e o encontrado. Do PDF o sistema só confere que o arquivo está íntegro, e os relatórios são a próxima fase. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 O que já existe:
 
@@ -22,6 +22,9 @@ O que já existe:
 - A mesma nota em dois arquivos não duplica nem sobrescreve: o segundo fica registrado, com a marca de que o conteúdo confere ou não. Há testes que importam a nota e o cancelamento ao mesmo tempo de propósito
 - CSV de pedidos e pagamentos com modelo para download; uma linha inválida rejeita o arquivo, com a linha e a coluna de cada problema. Reimportar não duplica nada
 - Vinculação automática (número do pedido e do item, GTIN, de-para de códigos, chave de acesso) e manual. O que o usuário criou ou desfez não é alterado por uma nova importação
+- Conferência depois de cada importação, sob demanda e todo dia: CNPJ trocado, preço e quantidade acima do pedido, nota repetida, pagamento em duplicidade, duplicata vencida, documento ausente. Cada organização liga, desliga e ajusta a gravidade e a tolerância das regras
+- Divergências que não se repetem a cada execução, encerram sozinhas quando corrigidas e reabrem se os valores mudam; reconhecer ou descartar (com justificativa) fica no histórico
+- Cobertura mínima de 80% das linhas de parsers, regras e domínio exigida no build, com JaCoCo
 - Histórico de estados do documento, listagem com filtros e paginação
 - Fila com o banco como fonte da verdade: nada se perde com o broker fora do ar, e um resultado atrasado de um worker que perdeu o job é descartado. Há testes que derrubam o RabbitMQ e travam um worker de propósito
 - Monólito modular com os pacotes de cada módulo e um teste que falha se um módulo usar o interior de outro (Spring Modulith)
@@ -80,9 +83,23 @@ curl localhost:8080/api/v1/links/invoice-orders -H "Authorization: Bearer $ACCES
 curl localhost:8080/api/v1/links/invoice-items -H "Authorization: Bearer $ACCESS_TOKEN"
 curl localhost:8080/api/v1/links/payments -H "Authorization: Bearer $ACCESS_TOKEN"
 
-# o XML de cancelamento muda a nota para CANCELLED
+# o que não bate agora (os exemplos acima conferem, então a lista vem vazia; sem o filtro aparecem
+# as divergências que já se resolveram, como a duplicata vencida antes de o pagamento chegar)
+curl "localhost:8080/api/v1/findings?status=OPEN" -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# o XML de cancelamento muda a nota para CANCELLED. Ela já estava paga (CANCELLED_INVOICE_PAID) e o
+# pedido, com a entrega vencida, fica sem nota (ORDER_NOT_INVOICED)
 curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \
   -F file=@src/test/resources/fixtures/nfe/cancelamento.xml
+
+# tratar uma divergência: a versão é a que veio na consulta
+curl -X POST localhost:8080/api/v1/findings/$FINDING_ID/dismiss -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"version": 0, "comment": "conferido com o fornecedor"}'
+
+# ajustar uma regra e conferir de novo
+curl -X PUT localhost:8080/api/v1/rules/UNIT_PRICE_MISMATCH -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"enabled": true, "parameters": {"percent": 1}}'
+curl -X POST localhost:8080/api/v1/reconciliation-runs -H "Authorization: Bearer $ACCESS_TOKEN"
 
 # se um documento for rejeitado: por que foi e, corrigida a causa, processar de novo
 curl localhost:8080/api/v1/documents/$DOCUMENT_ID/issues -H "Authorization: Bearer $ACCESS_TOKEN"

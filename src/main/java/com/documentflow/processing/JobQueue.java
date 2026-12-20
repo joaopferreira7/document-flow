@@ -28,4 +28,17 @@ public class JobQueue {
         store.insert(Ids.newId(), organizationId, type, documentId, companyId, MAX_ATTEMPTS,
                 CorrelationIdFilter.current(), clock.instant());
     }
+
+    /**
+     * Se algum documento da organização ainda espera a primeira tentativa do seu job deste tipo. Job que
+     * já falhou uma vez não conta: ele pode demorar horas.
+     */
+    public boolean awaitingFirstAttempt(UUID organizationId, JobType type) {
+        return store.awaitingFirstAttempt(organizationId, type);
+    }
+
+    /** Se ainda há job deste tipo, sem documento, que vai executar. */
+    public boolean hasUnfinishedWithoutDocument(UUID organizationId, JobType type) {
+        return store.unfinishedWithoutDocument(organizationId, type);
+    }
 }

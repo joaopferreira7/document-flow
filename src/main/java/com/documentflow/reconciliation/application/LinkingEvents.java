@@ -2,6 +2,7 @@ package com.documentflow.reconciliation.application;
 
 import com.documentflow.processing.JobQueue;
 import com.documentflow.processing.JobType;
+import com.documentflow.reconciliation.domain.ReconciliationRun;
 import com.documentflow.records.RecordsImported;
 import com.documentflow.records.RecordsLookup;
 import com.documentflow.registry.ItemCodeChanged;
@@ -16,7 +17,10 @@ class LinkingEvents {
     private final Linker linker;
     private final RecordsLookup records;
 
-    LinkingEvents(JobQueue queue, Linker linker, RecordsLookup records) {
+    private final ConferenceRequests requests;
+
+    LinkingEvents(JobQueue queue, Linker linker, RecordsLookup records, ConferenceRequests requests) {
+        this.requests = requests;
         this.queue = queue;
         this.linker = linker;
         this.records = records;
@@ -33,5 +37,6 @@ class LinkingEvents {
     void on(ItemCodeChanged event) {
         linker.lock();
         linker.relinkInvoices(records.invoiceIdsOfSupplierCode(event.supplierId(), event.supplierCode()));
+        requests.request(ReconciliationRun.Trigger.CHANGE);
     }
 }

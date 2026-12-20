@@ -10,4 +10,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 public interface InvoiceItemLinkRepository extends JpaRepository<InvoiceItemLink, UUID>, JpaSpecificationExecutor<InvoiceItemLink> {
 
     List<InvoiceItemLink> findByInvoiceIdIn(Collection<UUID> invoiceIds);
+
+    /** Os vínculos ativos da organização atual. */
+    List<InvoiceItemLink> findByRejectedFalse();
 }

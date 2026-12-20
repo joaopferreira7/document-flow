@@ -51,6 +51,26 @@ public class JobStore {
                 .update();
     }
 
+    /** Se há job de um documento que ainda não passou pela primeira tentativa. */
+    public boolean awaitingFirstAttempt(UUID organizationId, JobType type) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM processing_job
+                    WHERE organization_id = :org AND job_type = :type AND document_id IS NOT NULL
+                        AND (status = 'PENDING' AND attempts = 0 OR status = 'RUNNING' AND attempts = 1))
+                """)
+                .param("org", organizationId).param("type", type.name()).query(Boolean.class).single();
+    }
+
+    /** Se há job sem documento esperando ou em execução. */
+    public boolean unfinishedWithoutDocument(UUID organizationId, JobType type) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM processing_job
+                    WHERE organization_id = :org AND job_type = :type AND document_id IS NULL
+                        AND status IN ('PENDING', 'RUNNING'))
+                """)
+                .param("org", organizationId).param("type", type.name()).query(Boolean.class).single();
+    }
+
     public Optional<UUID> organizationOf(UUID jobId) {
         return jdbc.sql("SELECT organization_id FROM processing_job WHERE id = :id")
                 .param("id", jobId).query(UUID.class).optional();

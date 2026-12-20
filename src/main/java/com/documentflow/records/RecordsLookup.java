@@ -1,5 +1,10 @@
 package com.documentflow.records;
 
+import java.util.Comparator;
+import com.documentflow.records.persistence.InvoiceSourceRepository;
+import com.documentflow.records.persistence.InvoiceInstallmentRepository;
+import com.documentflow.records.domain.InvoiceSource;
+import com.documentflow.records.domain.InvoiceInstallment;
 import com.documentflow.records.domain.Invoice;
 import com.documentflow.records.domain.InvoiceCancellation;
 import com.documentflow.records.domain.InvoiceItem;
@@ -62,16 +67,21 @@ public class RecordsLookup {
     private final PurchaseOrderRepository orders;
     private final PurchaseOrderItemRepository orderItems;
     private final PaymentRepository payments;
+    private final InvoiceInstallmentRepository installments;
+    private final InvoiceSourceRepository sources;
 
     RecordsLookup(InvoiceRepository invoices, InvoiceItemRepository invoiceItems,
             InvoiceCancellationRepository cancellations, PurchaseOrderRepository orders,
-            PurchaseOrderItemRepository orderItems, PaymentRepository payments) {
+            PurchaseOrderItemRepository orderItems, PaymentRepository payments,
+            InvoiceInstallmentRepository installments, InvoiceSourceRepository sources) {
         this.invoices = invoices;
         this.invoiceItems = invoiceItems;
         this.cancellations = cancellations;
         this.orders = orders;
         this.orderItems = orderItems;
         this.payments = payments;
+        this.installments = installments;
+        this.sources = sources;
     }
 
     public Imported importedBy(UUID documentId) {
@@ -151,6 +161,78 @@ public class RecordsLookup {
                 .map(p -> new PaymentFacts(p.getId(), p.getCompanyId(), p.getSupplierId(), p.getAmount(),
                         p.getInvoiceAccessKey(), p.getInvoiceNumber()))
                 .toList();
+    }
+
+    /** Todos os registros da organização atual, para a conferência. */
+    public RecordsSnapshot snapshot() {
+        Map<UUID, List<InvoiceItem>> itemsOfInvoice = invoiceItems.findAllBy().stream()
+                .collect(Collectors.groupingBy(InvoiceItem::getInvoiceId));
+        Map<UUID, List<InvoiceInstallment>> installmentsOf = installments.findAllBy().stream()
+                .collect(Collectors.groupingBy(InvoiceInstallment::getInvoiceId));
+        Map<UUID, List<InvoiceSource>> sourcesOf = sources.findAllBy().stream()
+                .collect(Collectors.groupingBy(InvoiceSource::getInvoiceId));
+        Map<UUID, List<PurchaseOrderItem>> itemsOfOrder = orderItems.findAllBy().stream()
+                .collect(Collectors.groupingBy(PurchaseOrderItem::getPurchaseOrderId));
+        return new RecordsSnapshot(
+                invoices.findAllBy().stream()
+                        .map(i -> snapshot(i, itemsOfInvoice.getOrDefault(i.getId(), List.of()),
+                                installmentsOf.getOrDefault(i.getId(), List.of()),
+                                sourcesOf.getOrDefault(i.getId(), List.of())))
+                        .toList(),
+                orders.findAllBy().stream()
+                        .map(o -> new RecordsSnapshot.Order(o.getId(), o.getCompanyId(), o.getSupplierId(),
+                                o.getOrderNumber(), o.getExpectedDeliveryDate(), o.getTotalAmount(),
+                                itemsOfOrder.getOrDefault(o.getId(), List.of()).stream()
+                                        .map(row -> {
+                                            PurchaseOrderContent.Item c = row.content();
+                                            return new RecordsSnapshot.OrderItem(row.getId(), c.lineNumber(),
+                                                    c.unit(), c.quantity(), c.unitPrice());
+                                        })
+                                        .toList()))
+                        .toList(),
+                payments.findAllBy().stream()
+                        .map(p -> new RecordsSnapshot.Payment(p.getId(), p.getCompanyId(), p.getSupplierId(),
+                                p.getExternalReference(), p.getPaymentDate(), p.getAmount(), p.getInvoiceAccessKey(),
+                                p.getInvoiceNumber()))
+                        .toList());
+    }
+
+    private static RecordsSnapshot.Invoice snapshot(Invoice i, List<InvoiceItem> items,
+            List<InvoiceInstallment> installments, List<InvoiceSource> sources) {
+        return new RecordsSnapshot.Invoice(i.getId(), i.getCompanyId(), i.getSupplierId(), i.getSourceDocumentId(),
+                i.getAccessKey().value(), i.getSeries(), i.getNumber(), i.getIssuedAt(), i.getTotalAmount(),
+                i.getStatus() == InvoiceStatus.ACTIVE, i.getOrderReference(),
+                items.stream()
+                        .sorted(Comparator.comparingInt(InvoiceItem::getLineNumber))
+                        .map(row -> {
+                            InvoiceContent.Item c = row.content();
+                            return new RecordsSnapshot.InvoiceItem(row.getId(), c.lineNumber(), c.unit(), c.quantity(),
+                                    c.unitPrice(), c.totalAmount(),
+                                    c.discountAmount() == null ? BigDecimal.ZERO : c.discountAmount(),
+                                    c.inProductsTotal(), c.orderReference());
+                        })
+                        .toList(),
+                installments.stream()
+                        .sorted(Comparator.comparingInt(InvoiceInstallment::getSeq))
+                        .map(row -> new RecordsSnapshot.Installment(row.getSeq(), row.content().dueDate(),
+                                row.content().amount()))
+                        .toList(),
+                sources.stream()
+                        .filter(s -> !s.getDocumentId().equals(i.getSourceDocumentId()))
+                        .map(s -> new RecordsSnapshot.Resubmission(s.getDocumentId(), s.isContentDiffers(),
+                                s.getTotalAmount()))
+                        .toList());
+    }
+
+    /**
+     * As organizações que têm o que conferir. Só faz sentido fora do contexto de uma organização: quem
+     * chama é a conferência diária.
+     */
+    public Set<UUID> organizationsWithRecords() {
+        Set<UUID> ids = new HashSet<>(invoices.findOrganizationIds());
+        ids.addAll(orders.findOrganizationIds());
+        ids.addAll(payments.findOrganizationIds());
+        return ids;
     }
 
     public Optional<UUID> invoiceIdOfItem(UUID invoiceItemId) {

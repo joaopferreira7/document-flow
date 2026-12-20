@@ -1,5 +1,9 @@
 package com.documentflow.records.persistence;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
+import org.hibernate.jpa.HibernateHints;
+import jakarta.persistence.QueryHint;
 import com.documentflow.records.domain.Invoice;
 import java.util.Collection;
 import java.util.List;
@@ -20,4 +24,12 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
 
     List<Invoice> findByCompanyIdInAndOrderReferenceIn(Collection<UUID> companyIds,
             Collection<String> orderReferences);
+
+    /** Tudo da organização atual, só para leitura: o Hibernate não acompanha mudanças nelas. */
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"))
+    List<Invoice> findAllBy();
+
+    /** Fora do contexto de uma organização, as de todas; dentro, só a atual. */
+    @Query("select distinct r.organizationId from Invoice r")
+    List<UUID> findOrganizationIds();
 }

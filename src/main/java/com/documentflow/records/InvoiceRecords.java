@@ -71,8 +71,11 @@ public class InvoiceRecords {
             invoice.update(companyId, supplierId, content);
             saveLines(invoice, content);
         } else {
+            InvoiceContent stored = contentOf(invoice);
+            // sem o desconto gravado não há como dizer que ele mudou
+            boolean unread = stored.items().stream().anyMatch(i -> i.discountAmount() == null);
             differs = !invoice.getCompanyId().equals(companyId) || !invoice.getSupplierId().equals(supplierId)
-                    || !contentOf(invoice).equals(content);
+                    || !stored.equals(unread ? content.withoutDiscounts() : content);
         }
 
         UUID invoiceId = invoice.getId();

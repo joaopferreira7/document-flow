@@ -28,7 +28,7 @@ public record InvoiceDetails(UUID id, String accessKey, int series, int number, 
 
     public record InvoiceItemView(UUID id, int lineNumber, String supplierCode, String gtin, String description,
             String ncm, String cfop, String unit, BigDecimal quantity, BigDecimal unitPrice, BigDecimal totalAmount,
-            boolean inProductsTotal, String orderReference, Integer orderLineReference) {
+            boolean inProductsTotal, String orderReference, Integer orderLineReference, BigDecimal discountAmount) {
     }
 
     public record InvoiceInstallmentView(String number, LocalDate dueDate, BigDecimal amount) {
@@ -49,7 +49,7 @@ public record InvoiceDetails(UUID id, String accessKey, int series, int number, 
         InvoiceContent.Item c = row.content();
         return new InvoiceItemView(row.getId(), c.lineNumber(), c.supplierCode(), c.gtin(), c.description(), c.ncm(), c.cfop(),
                 c.unit(), Decimals.plain(c.quantity()), Decimals.plain(c.unitPrice()), c.totalAmount(), c.inProductsTotal(),
-                c.orderReference(), c.orderLineReference());
+                c.orderReference(), c.orderLineReference(), c.discountAmount());
     }
 
     private static InvoiceInstallmentView installment(InvoiceInstallment row) {

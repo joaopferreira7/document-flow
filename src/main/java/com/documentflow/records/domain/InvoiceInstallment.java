@@ -49,6 +49,10 @@ public class InvoiceInstallment extends TenantEntity {
         return new InvoiceContent.Installment(number, dueDate, amount);
     }
 
+    public UUID getInvoiceId() {
+        return invoiceId;
+    }
+
     public int getSeq() {
         return seq;
     }

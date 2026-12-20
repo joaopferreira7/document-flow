@@ -422,8 +422,8 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
       <li class="r done" style="--i:7">Fila<small>Concluído</small></li>
       <li class="r done" style="--i:8">NF-e<small>Concluído</small></li>
       <li class="r done" style="--i:9">Pedidos e pagamentos<small>Concluído</small></li>
-      <li class="r next" style="--i:10">Conferência<small>Próxima</small></li>
-      <li class="r" style="--i:11">Relatórios</li>
+      <li class="r done" style="--i:10">Conferência<small>Concluído</small></li>
+      <li class="r next" style="--i:11">Relatórios<small>Próxima</small></li>
     </ol>
   </section>
 
@@ -431,7 +431,7 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
     <h2 class="r">Perguntas que você talvez faça.</h2>
     <div class="faq">
       <details class="r" style="--i:1"><summary>Por que não microsserviços?<i aria-hidden="true">+</i></summary><p>Porque nada aqui precisa escalar separado ainda. O monólito é dividido em módulos com fronteiras testadas, então separar depois é possível.</p></details>
-      <details class="r" style="--i:2"><summary>Tem testes de verdade?<i aria-hidden="true">+</i></summary><p>Tem, desde a Fundação. Os testes de integração sobem PostgreSQL e RabbitMQ reais com Testcontainers e rodam no GitHub Actions a cada push. Regras e estados vão nascer com teste antes do código.</p></details>
+      <details class="r" style="--i:2"><summary>Tem testes de verdade?<i aria-hidden="true">+</i></summary><p>Tem, desde a Fundação. Os testes de integração sobem PostgreSQL e RabbitMQ reais com Testcontainers e rodam no GitHub Actions a cada push. Regras de conferência e estados nasceram com o teste antes do código.</p></details>
       <details class="r" style="--i:3"><summary>Como um cliente não vê os dados de outro?<i aria-hidden="true">+</i></summary><p>O identificador da organização vem só do token, o Hibernate filtra as consultas e o banco recusa referência cruzada. Há testes que tentam ler e alterar dados de outra organização de propósito, e recebem 404.</p></details>
       <details class="r" style="--i:4"><summary>Isso roda na minha máquina?<i aria-hidden="true">+</i></summary><p>Roda. Um comando, docker compose --profile full up, sobe o banco, a fila e a aplicação.</p></details>
     </div>

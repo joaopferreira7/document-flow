@@ -5,6 +5,7 @@ import com.documentflow.reconciliation.domain.InvoiceItemLink;
 import com.documentflow.reconciliation.domain.InvoiceOrderLink;
 import com.documentflow.reconciliation.domain.Link;
 import com.documentflow.reconciliation.domain.PaymentLink;
+import com.documentflow.reconciliation.domain.ReconciliationRun;
 import com.documentflow.reconciliation.matching.MatchMethod;
 import com.documentflow.reconciliation.persistence.InvoiceItemLinkRepository;
 import com.documentflow.reconciliation.persistence.InvoiceOrderLinkRepository;
@@ -42,9 +43,12 @@ public class LinkService {
     private final InvoiceItemLinkRepository itemLinks;
     private final PaymentLinkRepository paymentLinks;
     private final AuditLog audit;
+    private final ConferenceRequests requests;
 
     LinkService(Linker linker, RecordsLookup records, InvoiceOrderLinkRepository orderLinks,
-            InvoiceItemLinkRepository itemLinks, PaymentLinkRepository paymentLinks, AuditLog audit) {
+            InvoiceItemLinkRepository itemLinks, PaymentLinkRepository paymentLinks, AuditLog audit,
+            ConferenceRequests requests) {
+        this.requests = requests;
         this.linker = linker;
         this.records = records;
         this.orderLinks = orderLinks;
@@ -221,8 +225,10 @@ public class LinkService {
         return orderLinks.save(link);
     }
 
+    /** Toda decisão do usuário sobre um vínculo é auditada e pede outra conferência. */
     private void audit(String action, String entityType, UUID linkId, UUID invoiceId) {
         audit.record(action, entityType, linkId, Map.of("invoiceId", invoiceId.toString()));
+        requests.request(ReconciliationRun.Trigger.CHANGE);
     }
 
     private static ApiException linkNotFound() {

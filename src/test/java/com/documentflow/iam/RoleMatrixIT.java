@@ -110,6 +110,22 @@ class RoleMatrixIT extends ApiIntegrationTest {
         }
     }
 
+    /** Uma divergência aberta: a de antes pode ter sido decidida pelo perfil anterior. */
+    private Map<String, Object> openFinding() {
+        jdbc.sql("UPDATE finding SET status = 'OPEN' WHERE organization_id = :org")
+                .param("org", UUID.fromString(sessions.get("OWNER").organizationId()))
+                .update();
+        return jdbc.sql("SELECT id, version FROM finding WHERE organization_id = :org ORDER BY id LIMIT 1")
+                .param("org", UUID.fromString(sessions.get("OWNER").organizationId()))
+                .query().singleRow();
+    }
+
+    private MockHttpServletRequestBuilder decision(String action) {
+        Map<String, Object> finding = openFinding();
+        return json(post("/api/v1/findings/" + finding.get("id") + "/" + action),
+                "{\"version\": %s, \"comment\": \"conferido\"}".formatted(finding.get("version")));
+    }
+
     Stream<Arguments> matrix() {
         record Endpoint(String name, Set<String> allowed) {
         }
@@ -150,7 +166,15 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 new Endpoint("DELETE /links/invoice-items/{id}", OPERATORS),
                 new Endpoint("GET /links/payments", ALL),
                 new Endpoint("POST /links/payments", OPERATORS),
-                new Endpoint("DELETE /links/payments/{id}", OPERATORS));
+                new Endpoint("DELETE /links/payments/{id}", OPERATORS),
+                new Endpoint("GET /findings", ALL),
+                new Endpoint("GET /findings/{id}", ALL),
+                new Endpoint("POST /findings/{id}/acknowledge", OPERATORS),
+                new Endpoint("POST /findings/{id}/dismiss", OPERATORS),
+                new Endpoint("GET /rules", ALL),
+                new Endpoint("PUT /rules/{code}", MANAGERS),
+                new Endpoint("GET /reconciliation-runs", ALL),
+                new Endpoint("POST /reconciliation-runs", OPERATORS));
         return endpoints.stream().flatMap(e -> ALL.stream().sorted()
                 .map(role -> Arguments.of(e.name(), role, e.allowed().contains(role))));
     }
@@ -225,6 +249,14 @@ class RoleMatrixIT extends ApiIntegrationTest {
             case "GET /links/payments" -> get("/api/v1/links/payments");
             case "POST /links/payments" -> link("payments");
             case "DELETE /links/payments/{id}" -> delete("/api/v1/links/payments/" + idAsOwner(link("payments")));
+            case "GET /findings" -> get("/api/v1/findings");
+            case "GET /findings/{id}" -> get("/api/v1/findings/" + openFinding().get("id"));
+            case "POST /findings/{id}/acknowledge" -> decision("acknowledge");
+            case "POST /findings/{id}/dismiss" -> decision("dismiss");
+            case "GET /rules" -> get("/api/v1/rules");
+            case "PUT /rules/{code}" -> json(put("/api/v1/rules/PAYMENT_DUPLICATE"), "{\"enabled\": true}");
+            case "GET /reconciliation-runs" -> get("/api/v1/reconciliation-runs");
+            case "POST /reconciliation-runs" -> post("/api/v1/reconciliation-runs");
             default -> throw new IllegalArgumentException(endpoint);
         };
     }

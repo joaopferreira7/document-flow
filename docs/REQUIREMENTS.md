@@ -93,7 +93,27 @@ Prioridade: **M** = obrigatório no MVP · **S** = desejável no MVP · **P** = 
 | `DANFE_WITHOUT_XML` | PDF cuja chave não tem XML enviado, após o prazo de tolerância | LOW | Documento ausente |
 | `CANCELLED_INVOICE_PAID` | Nota cancelada com pagamento vinculado | CRITICAL | Risco fiscal (acréscimo proposto) |
 
-Notas canceladas e versões divergentes reenviadas **não entram** nos acumulados de quantidade e valor.
+Notas canceladas e versões divergentes reenviadas **não entram** nos acumulados de quantidade e valor. Nota cancelada só é examinada por `CANCELLED_INVOICE_PAID`. `DANFE_WITHOUT_XML` chega na Fase 7, com a leitura do PDF.
+
+#### Como as regras comparam
+
+- **Tolerâncias** começam em zero. Onde há valor em reais (`amount`) e percentual (`percent`), basta a diferença caber em um dos dois. `graceDays` são os dias de folga depois do prazo.
+
+| Regra | Ajustes aceitos |
+|---|---|
+| `UNIT_PRICE_MISMATCH`, `ORDER_TOTAL_EXCEEDED` | `percent`, `amount` |
+| `PAYMENT_AMOUNT_MISMATCH` | `amount`, `graceDays` |
+| `QUANTITY_EXCEEDED` | `percent` |
+| `ORDER_NOT_INVOICED`, `INSTALLMENT_UNPAID` | `graceDays` |
+
+- **Gravidade configurada** vale para o caso principal; o caso mais leve (outra filial, reenvio igual, pago a menos) mantém a do catálogo.
+- **Preço** vale nos dois sentidos, acima e abaixo do pedido, e considera o desconto do item (`vDesc`): compara `(total - desconto) / quantidade`, aceitando um centavo de arredondamento por linha. Sem desconto, a linha que dá o mesmo dinheiro que o preço do pedido, ao centavo, não é divergência. Nota lida antes da Fase 6 é comparada sem desconto até o documento de origem ser reprocessado.
+- **Total do pedido:** soma os produtos, já com desconto, das notas ligadas a ele, sem frete nem impostos, e sem brinde e serviço. Numa nota de um pedido só, o item sem correspondente também conta.
+- **Unidades diferentes** suspendem a comparação de quantidade e de preço daquele item. A conversão de unidades fica para o pós-MVP.
+- **Item fora do pedido** só é apontado em nota que tem pedido. Num pedido ligado à mão, de outra empresa, os itens sem GTIN ou de-para em comum também precisam ser ligados à mão.
+- **Pago a mais** compara com o maior entre o total da nota e a soma das duplicatas. Os pagamentos cobrem as duplicatas na ordem do vencimento: vencida e coberta em parte é `PAYMENT_AMOUNT_MISMATCH` (MEDIUM); vencida sem um centavo é `INSTALLMENT_UNPAID`. Sem duplicatas, o prazo da nota paga em parte é a data de emissão; a que não tem duplicatas nem pagamento nenhum não é apontada, porque o catálogo só cobra duplicata vencida.
+- **Pagamento reduzido** por um CSV novo abaixo do que foi alocado à mão também é `PAYMENT_AMOUNT_MISMATCH`, no pagamento.
+- **Pagamento duplicado:** duas parcelas iguais, pagas no mesmo dia para a mesma nota, são apontadas. Quem conferiu descarta a divergência.
 
 "Informações obrigatórias não preenchidas" é tratada **antes** da conferência, na validação da extração (RF-026): o documento é rejeitado com a lista de campos.
 

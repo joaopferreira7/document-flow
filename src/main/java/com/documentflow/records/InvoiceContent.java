@@ -26,18 +26,32 @@ public record InvoiceContent(AccessKey accessKey, int series, int number, Instan
     }
 
     /**
+     * @param discountAmount     desconto do item (vDesc), zero se não houver; nulo numa nota gravada antes de
+     *                           o desconto ser lido
      * @param inProductsTotal    falso para brinde e para serviço, que não somam em {@code productsAmount}
      * @param orderLineReference linha do pedido a que o item atende, se o fornecedor informou
      */
     public record Item(int lineNumber, String supplierCode, String gtin, String description, String ncm, String cfop,
             String unit, BigDecimal quantity, BigDecimal unitPrice, BigDecimal totalAmount, boolean inProductsTotal,
-            String orderReference, Integer orderLineReference) {
+            String orderReference, Integer orderLineReference, BigDecimal discountAmount) {
 
         public Item {
+            discountAmount = discountAmount == null ? null : money(discountAmount);
             quantity = quantity.setScale(4);
             unitPrice = unitPrice.setScale(10);
             totalAmount = money(totalAmount);
         }
+    }
+
+    /** Para comparar com uma versão gravada antes de o desconto ser lido. */
+    InvoiceContent withoutDiscounts() {
+        return new InvoiceContent(accessKey, series, number, issuedAt, productsAmount, totalAmount, orderReference,
+                authorizationProtocol, items.stream()
+                        .map(i -> new Item(i.lineNumber(), i.supplierCode(), i.gtin(), i.description(), i.ncm(),
+                                i.cfop(), i.unit(), i.quantity(), i.unitPrice(), i.totalAmount(), i.inProductsTotal(),
+                                i.orderReference(), i.orderLineReference(), null))
+                        .toList(),
+                installments);
     }
 
     /** Número e vencimento são opcionais na NF-e; a ordem na lista é a do XML. */

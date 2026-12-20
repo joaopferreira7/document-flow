@@ -55,6 +55,10 @@ public class InvoiceItem extends TenantEntity {
     @Column(name = "order_line_reference")
     private Integer orderLineReference;
 
+    /** Nulo numa nota lida antes de o desconto ser extraído. */
+    @Column(name = "discount_amount", precision = 15, scale = 2)
+    private BigDecimal discountAmount;
+
     protected InvoiceItem() {
     }
 
@@ -78,11 +82,12 @@ public class InvoiceItem extends TenantEntity {
         this.inProductsTotal = content.inProductsTotal();
         this.orderReference = content.orderReference();
         this.orderLineReference = content.orderLineReference();
+        this.discountAmount = content.discountAmount();
     }
 
     public InvoiceContent.Item content() {
         return new InvoiceContent.Item(lineNumber, supplierCode, gtin, description, ncm, cfop, unit, quantity,
-                unitPrice, totalAmount, inProductsTotal, orderReference, orderLineReference);
+                unitPrice, totalAmount, inProductsTotal, orderReference, orderLineReference, discountAmount);
     }
 
     public UUID getInvoiceId() {

@@ -1,5 +1,8 @@
 package com.documentflow.records.persistence;
 
+import org.springframework.data.jpa.repository.QueryHints;
+import org.hibernate.jpa.HibernateHints;
+import jakarta.persistence.QueryHint;
 import com.documentflow.records.domain.InvoiceItem;
 import java.util.Collection;
 import java.util.List;
@@ -22,4 +25,8 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, UUID> 
             where i.invoiceId = n.id and n.supplierId = :supplierId and i.supplierCode = :supplierCode
             """)
     Set<UUID> findInvoiceIdsBySupplierAndCode(UUID supplierId, String supplierCode);
+
+    /** Tudo da organização atual, só para leitura: o Hibernate não acompanha mudanças nelas. */
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"))
+    List<InvoiceItem> findAllBy();
 }

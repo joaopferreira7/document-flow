@@ -193,10 +193,13 @@ sequenceDiagram
     W->>DB: assume o job (PENDING para RUNNING)
     W->>FS: lê o arquivo
     W->>W: parse, validação e normalização
-    W->>DB: grava registros + job SUCCEEDED + job de conferência
+    W->>DB: grava registros + job SUCCEEDED + job de vinculação
+    R->>Q: publica job de vinculação
+    Q->>W: entrega
+    W->>DB: vincula + pede a conferência (job sem documento)
     R->>Q: publica job de conferência
     Q->>W: entrega
-    W->>DB: vincula, aplica regras e grava divergências
+    W->>DB: aplica as regras e grava as divergências
 ```
 
 ### Etapas
@@ -206,7 +209,7 @@ sequenceDiagram
 4. **Validação:** escopo, campos obrigatórios, dígitos verificadores, soma dos itens × total, NF autorizada, ambiente de produção (homologação só é aceita no perfil `local`). Detalhes em [Leitura da NF-e](#leitura-da-nf-e).
 5. **Normalização:** ver [DATABASE §5](DATABASE.md#5-normalização).
 6. **Persistência:** *upsert* pela chave de negócio, preservando os IDs de itens para não perder vínculos manuais.
-7. **Conferência:** vinculação (job próprio, `RECONCILIATION`), depois regras (Fase 6).
+7. **Conferência:** vinculação do que o documento trouxe e depois as regras, cada uma no seu job do tipo `RECONCILIATION`.
 8. **Resultado:** divergências criadas, atualizadas ou encerradas.
 
 ### Leitura da NF-e
@@ -257,19 +260,31 @@ Muitos fornecedores não preenchem `xPed`/`nItemPed`, então o de-para e o vínc
 - vínculo criado à mão não é trocado nem apagado pelo automático; vínculo desfeito fica marcado e não volta;
 - ligar um item de nota a um item de pedido substitui o vínculo que o item tinha e liga também a nota ao pedido;
 - desfazer o vínculo de uma nota com um pedido desfaz os de item entre os dois;
-- ligar um pagamento à mão tira o vínculo automático dele. O limite (a soma alocada não passa do valor do pagamento) é conferido ao vincular; se um novo CSV reduzir o valor depois, o vínculo feito à mão continua como estava, e apontar o excesso é papel da conferência (Fase 6).
+- ligar um pagamento à mão tira o vínculo automático dele. O limite (a soma alocada não passa do valor do pagamento) é conferido ao vincular; se um novo CSV reduzir o valor depois, o vínculo feito à mão continua como estava, e a conferência aponta o excesso (`PAYMENT_AMOUNT_MISMATCH` no pagamento).
+
+### Conferência
+
+- **Olha a organização inteira.** Cada execução lê todos os registros e vínculos e aplica as regras ativas. Assim, o que não foi achado agora deixou de ocorrer, sem controle de quais registros foram afetados. O custo cresce com o histórico; medir com volume é da Fase 8.
+- **Quando roda:** depois de cada importação, depois de uma decisão do usuário sobre vínculo ou de-para, sob demanda (`POST /reconciliation-runs`) e todo dia às 06:00 de São Paulo, por causa das regras que dependem de prazo. Mudar a configuração de uma regra não dispara nada: vale da próxima execução, e o usuário pode pedi-la.
+- **Os pedidos se juntam.** Há no máximo uma execução esperando por organização (índice único parcial). Cada pedido tem o seu job: o primeiro que puder executar faz o trabalho e os outros não acham o que fazer. Se o job de conferência desistir, a execução vira `FAILED` e o próximo pedido cria outra.
+- **Espera a vinculação.** Entre importar e vincular, o registro existe sem os vínculos; conferir aí abriria divergências falsas que se fechariam sozinhas. Enquanto algum documento espera a primeira tentativa de vinculação, a execução fica pendente, e o job de vinculação pede outra ao terminar. Vinculação que já falhou uma vez não segura ninguém.
+- **Uma trava só:** o *advisory lock* por organização dos vínculos também serializa a conferência e o tratamento de divergências.
+- **As regras são funções puras** sobre uma foto dos registros (`ReconciliationContext`), sem banco. "Hoje" é o dia em São Paulo.
 
 ### Idempotência das divergências
-Cada divergência tem uma *fingerprint* (regra + chaves de negócio envolvidas) e um hash dos valores comparados:
+Cada divergência tem uma *fingerprint* (regra + chaves de negócio envolvidas) e um hash dos valores comparados. A gravidade não entra em nenhum dos dois.
 
 | Situação na reconferência | Efeito |
 |---|---|
 | Fingerprint nova | Cria `OPEN` |
-| Existe e os valores são iguais | Mantém o status (inclusive `DISMISSED`) |
-| Existe e os valores mudaram | Atualiza e reabre |
-| Aberta e não reproduzida | `RESOLVED` automaticamente |
+| Existe, não está `RESOLVED` e os valores são iguais | Mantém o status (inclusive `DISMISSED`) |
+| Existe e os valores mudaram | Atualiza e volta a `OPEN` |
+| Estava `RESOLVED` e voltou a ocorrer | Reabre, mesmo com os valores de antes |
+| `OPEN` ou `ACKNOWLEDGED` e não reproduzida | `RESOLVED` automaticamente |
+| `DISMISSED` e não reproduzida | Continua `DISMISSED` |
+| A regra foi desativada | Conta como não reproduzida |
 
-Conferências da mesma empresa são serializadas por *advisory lock* do PostgreSQL, evitando corrida entre workers.
+Cada mudança de situação fica em `finding_event`, que a aplicação só consegue inserir.
 
 ## 8. Processamento assíncrono
 
@@ -281,6 +296,7 @@ Conferências da mesma empresa são serializadas por *advisory lock* do PostgreS
 - **Métricas:** `documentflow.jobs{status}` e `documentflow.jobs.oldest.pending.age`, no Micrometer (ainda não expostas por HTTP).
 - **Importação:** relê o arquivo, confere tamanho e SHA-256 e chama o parser do tipo. PDF ainda não tem parser: para ele, `PROCESSED` significa só "arquivo íntegro". Os CSV processados antes da Fase 5 estão nesse caso até um OWNER ou ADMIN reprocessá-los.
 - **Vinculação:** quem grava registros publica `RecordsImported`, e `reconciliation` cria o job na mesma transação. A falha dele não muda a situação do documento; reprocessá-lo vincula de novo.
+- **Conferência:** o mesmo tipo de job, sem documento. O `JobWorker` aceita um handler por tipo, e o de `reconciliation` faz as duas coisas.
 - **Limpeza:** a cada hora, apaga arquivos sem documento e temporários de envio com mais de 1 h.
 - **Relay:** publica jobs `PENDING` com `next_attempt_at` vencido e ainda não despachados; republica se o despacho for antigo demais (cobre perda no broker).
 - **Posse:** `UPDATE ... SET status='RUNNING' WHERE id=? AND status='PENDING'`. Zero linhas significa mensagem repetida: confirma e ignora.

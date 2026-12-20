@@ -62,15 +62,25 @@ class NfeParserTest {
             assertThat(content.items()).containsExactly(
                     new InvoiceContent.Item(1, "PAR-M8", "7890000000017", "Parafuso sextavado M8 x 40 mm", "73181500",
                             "5102", "UN", new BigDecimal("1000"), new BigDecimal("0.35"), new BigDecimal("350"), true,
-                            "PC-2026-0042", 1),
+                            "PC-2026-0042", 1, BigDecimal.ZERO),
                     new InvoiceContent.Item(2, "LUV-G", null, "Luva de proteção nitrílica tamanho G", "40151900",
                             "5102", "UN", new BigDecimal("50"), new BigDecimal("12.9"), new BigDecimal("645"), true,
-                            "PC-2026-0042", 2),
+                            "PC-2026-0042", 2, BigDecimal.ZERO),
                     new InvoiceContent.Item(3, "CAT-26", null, "Catálogo de produtos (brinde)", "49111090",
-                            "5102", "UN", BigDecimal.ONE, new BigDecimal("5"), new BigDecimal("5"), false, null, null));
+                            "5102", "UN", BigDecimal.ONE, new BigDecimal("5"), new BigDecimal("5"), false, null, null,
+                            BigDecimal.ZERO));
             assertThat(content.installments()).containsExactly(
                     new InvoiceContent.Installment("001", LocalDate.of(2026, 10, 10), new BigDecimal("500")),
                     new InvoiceContent.Installment("002", LocalDate.of(2026, 11, 10), new BigDecimal("500")));
+        }
+
+        @Test
+        void theDiscountOfAnItemIsRead() {
+            var discounted = replace(item(1, "10", "5.5", "55.00"), "</vProd>", "</vProd><vDesc>5.00</vDesc>");
+
+            var content = invoice(new NfeXml().items("55.00", discounted).xml()).content();
+
+            assertThat(content.items().getFirst().discountAmount()).isEqualTo("5.00");
         }
 
         @Test
