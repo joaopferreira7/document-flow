@@ -11,6 +11,7 @@ import com.documentflow.processing.worker.JobWorker;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -117,7 +118,7 @@ public abstract class ApiIntegrationTest {
     protected String membershipIdOf(Session manager, String email) throws Exception {
         String body = mvc.perform(as(manager, get("/api/v1/members?size=100"))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        java.util.List<String> ids = JsonPath.read(body, "$.content[?(@.email == '%s')].id".formatted(email));
+        List<String> ids = JsonPath.read(body, "$.content[?(@.email == '%s')].id".formatted(email));
         return ids.getFirst();
     }
 
@@ -138,10 +139,22 @@ public abstract class ApiIntegrationTest {
         return JsonPath.read(body, "$.id");
     }
 
-    /** Executa agora o job pendente do documento, sem passar pela fila. */
+    /** Executa agora o job de importação pendente do documento, sem passar pela fila, e o de vinculação. */
     protected void process(String documentId) {
-        worker.execute(jdbc.sql("SELECT id FROM processing_job WHERE document_id = :id AND status = 'PENDING'")
-                .param("id", UUID.fromString(documentId)).query(UUID.class).single());
+        worker.execute(pendingJobs(documentId, "INGESTION").getFirst());
+        relink(documentId);
+    }
+
+    /** Executa os jobs de vinculação que a importação do documento deixou pendentes. */
+    protected void relink(String documentId) {
+        pendingJobs(documentId, "RECONCILIATION").forEach(worker::execute);
+    }
+
+    private List<UUID> pendingJobs(String documentId, String type) {
+        return jdbc.sql("""
+                        SELECT id FROM processing_job
+                        WHERE document_id = :id AND job_type = :type AND status = 'PENDING' ORDER BY created_at""")
+                .param("id", UUID.fromString(documentId)).param("type", type).query(UUID.class).list();
     }
 
     /** Envia, processa e devolve o id do documento, seja qual for o resultado. */

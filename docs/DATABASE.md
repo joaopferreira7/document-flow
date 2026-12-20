@@ -63,7 +63,7 @@ erDiagram
 | `business_partner` 🏢 | `tax_id varchar(14)`, `tax_id_type` (`CNPJ`/`CPF`), `legal_name`, `name_as_of` | `UNIQUE (organization_id, tax_id)` |
 | `item_code_mapping` 🏢 | `business_partner_id`, `supplier_code`, `internal_code` | `UNIQUE (organization_id, business_partner_id, supplier_code)` |
 
-`business_partner.name_as_of` é a emissão da nota de onde veio o nome: só uma nota mais recente o troca.
+`business_partner.name_as_of` é a emissão da nota de onde veio o nome: só uma nota mais recente o troca. Um fornecedor conhecido só por CSV fica com uma data anterior a qualquer emissão, para o nome da nota prevalecer; se só apareceu num pagamento, que não traz o nome, fica como "(nome não informado)".
 
 ### 2.3 Documentos e processamento
 
@@ -97,13 +97,15 @@ erDiagram
 | `invoice_cancellation` 🏢 | `access_key`, `document_id`, `cancelled_at`, `protocol` | `UNIQUE (organization_id, access_key)` |
 | `invoice_item` 🏢 | `invoice_id`, `line_number`, `supplier_code`, `gtin?`, `description`, `ncm`, `cfop`, `unit`, `quantity`, `unit_price`, `total_amount`, `in_products_total`, `order_reference?`, `order_line_reference?` | `UNIQUE (organization_id, invoice_id, line_number)` |
 | `invoice_installment` 🏢 | `invoice_id`, `seq`, `number?`, `due_date?`, `amount` | `UNIQUE (organization_id, invoice_id, seq)` |
-| `purchase_order` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `order_number`, `issue_date`, `expected_delivery_date?`, `total_amount`, `status` (`OPEN`/`CANCELLED`) | `UNIQUE (organization_id, company_id, order_number)` |
+| `purchase_order` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `source_uploaded_at`, `order_number`, `issue_date`, `expected_delivery_date?`, `total_amount` | `UNIQUE (organization_id, company_id, order_number)` |
 | `purchase_order_item` 🏢 | `purchase_order_id`, `line_number`, `item_code`, `gtin?`, `description`, `unit`, `quantity`, `unit_price`, `total_amount` | `UNIQUE (organization_id, purchase_order_id, line_number)` |
-| `payment` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `external_reference`, `payment_date`, `amount`, `invoice_access_key?`, `invoice_number?` | `UNIQUE (organization_id, company_id, external_reference)` |
+| `payment` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `source_uploaded_at`, `external_reference`, `payment_date`, `amount`, `invoice_access_key?`, `invoice_number?` | `UNIQUE (organization_id, company_id, external_reference)` |
 
 `invoice_cancellation` é separada de `invoice`, e sem FK para ela, porque o cancelamento pode chegar antes da nota.
 
 `invoice_item.in_products_total` é falso para brinde e serviço, que não somam em `products_amount`. A parcela é identificada pela posição no XML, porque a NF-e não obriga o número nem o vencimento.
+
+Pedidos e pagamentos, ao contrário da nota, são substituídos: **vale o arquivo enviado por último** (`source_uploaded_at`), em qualquer ordem de processamento. A linha do pedido mantém o id enquanto o número e o `item_code` forem os mesmos; se o produto da linha mudar, ela é outra linha e os vínculos da antiga caem. Um pedido que não vem no arquivo novo continua como está, e não há cancelamento de pedido no MVP. A troca de um conteúdo por outro é auditada (`PURCHASE_ORDER_REPLACED`, `PAYMENT_REPLACED`).
 
 A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica registrada em `invoice_source`, e a conferência (Fase 6) vai gerar a divergência. Os dados da nota são sempre os do `source_document_id`.
 
@@ -112,7 +114,7 @@ A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica regis
 | Tabela | Colunas principais | Restrições |
 |---|---|---|
 | `invoice_order_link` 🏢 | `invoice_id`, `purchase_order_id`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, invoice_id, purchase_order_id)` |
-| `invoice_item_link` 🏢 | `invoice_item_id`, `purchase_order_item_id`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, invoice_item_id) WHERE NOT rejected` |
+| `invoice_item_link` 🏢 | `invoice_id`, `invoice_item_id`, `purchase_order_id`, `purchase_order_item_id`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, invoice_item_id) WHERE NOT rejected` |
 | `payment_link` 🏢 | `payment_id`, `invoice_id`, `allocated_amount`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, payment_id, invoice_id)` |
 | `rule_setting` 🏢 | `rule_code`, `enabled`, `severity`, `parameters jsonb`, `version` | `UNIQUE (organization_id, rule_code)` |
 | `reconciliation_run` 🏢 | `company_id`, `trigger`, `document_id?`, `started_at`, `finished_at`, `settings_snapshot jsonb`, `opened_count`, `resolved_count` | |
@@ -121,7 +123,10 @@ A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica regis
 
 - `match_method`: `ORDER_REFERENCE`, `GTIN`, `SUPPLIER_CODE`, `ACCESS_KEY`, `INVOICE_NUMBER`, `MANUAL`.
 - `finding.status`: `OPEN`, `ACKNOWLEDGED`, `DISMISSED`, `RESOLVED`.
+- `invoice_order_link` aceita `ORDER_REFERENCE` e `MANUAL`; `invoice_item_link`, `ORDER_REFERENCE`, `GTIN`, `SUPPLIER_CODE` e `MANUAL`; `payment_link`, `ACCESS_KEY`, `INVOICE_NUMBER` e `MANUAL`.
 - Um vínculo rejeitado permanece na tabela para o automático não recriá-lo.
+- O vínculo de item cai junto (`ON DELETE CASCADE`) se o item do pedido deixa de existir.
+- `invoice_item_link` repete a nota e o pedido para as consultas não precisarem passar pelos registros.
 - `settings_snapshot` permite explicar por que uma divergência surgiu com a configuração da época.
 
 ### 2.6 Auditoria
@@ -136,7 +141,7 @@ A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica regis
 | organização → empresa, fornecedor, documento | 1:N | Fronteira de isolamento |
 | documento → job | 1:N | Um por tentativa de ciclo (reprocessamentos) |
 | documento ↔ nota | N:N via `invoice_source` | Reenvios da mesma chave |
-| documento (CSV) → pedidos / pagamentos | 1:N | Último arquivo importado fica em `source_document_id` |
+| documento (CSV) → pedidos / pagamentos | 1:N | O arquivo enviado por último fica em `source_document_id` |
 | nota → itens, parcelas | 1:N | |
 | pedido → itens | 1:N | |
 | nota ↔ pedido | N:N via `invoice_order_link` | Itens da mesma nota podem citar pedidos diferentes |
@@ -183,4 +188,11 @@ company_cnpj;order_number;supplier_cnpj;supplier_name;issue_date;expected_delive
 company_cnpj;external_reference;supplier_cnpj;payment_date;amount;invoice_access_key;invoice_number
 ```
 
-`expected_delivery_date`, `gtin`, `invoice_access_key` e `invoice_number` são opcionais. O total do pedido é calculado a partir dos itens.
+`expected_delivery_date`, `gtin`, `invoice_access_key` e `invoice_number` são opcionais. O total do pedido é calculado a partir dos itens (quantidade × preço, arredondado por item em duas casas).
+
+Os modelos, só com o cabeçalho, saem em `GET /api/v1/csv-templates/{PURCHASE_ORDER_CSV|PAYMENT_CSV}`.
+
+- As colunas do cabeçalho podem vir em qualquer ordem e sem diferença de maiúsculas, mas todas as do modelo precisam estar lá. Coluna desconhecida rejeita o arquivo; linhas e colunas finais vazias são ignoradas.
+- Casas decimais a mais rejeitam a linha; nada é arredondado na leitura. `supplier_cnpj` aceita CPF (produtor rural); `company_cnpj` tem de ser um CNPJ cadastrado e ativo na organização.
+- As linhas de um mesmo pedido precisam concordar no cabeçalho dele (fornecedor e datas), e `line_number` e `external_reference` não se repetem.
+- Qualquer linha inválida rejeita o arquivo inteiro. Os problemas de formato aparecem todos de uma vez, com a linha da planilha (o cabeçalho é a linha 1) e sem repetir o valor lido; corrigidos, aparecem os de cadastro da empresa.

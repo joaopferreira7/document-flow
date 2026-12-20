@@ -48,18 +48,12 @@ public record InvoiceDetails(UUID id, String accessKey, int series, int number, 
     private static InvoiceItemView item(InvoiceItem row) {
         InvoiceContent.Item c = row.content();
         return new InvoiceItemView(row.getId(), c.lineNumber(), c.supplierCode(), c.gtin(), c.description(), c.ncm(), c.cfop(),
-                c.unit(), plain(c.quantity()), plain(c.unitPrice()), c.totalAmount(), c.inProductsTotal(),
+                c.unit(), Decimals.plain(c.quantity()), Decimals.plain(c.unitPrice()), c.totalAmount(), c.inProductsTotal(),
                 c.orderReference(), c.orderLineReference());
     }
 
     private static InvoiceInstallmentView installment(InvoiceInstallment row) {
         InvoiceContent.Installment c = row.content();
         return new InvoiceInstallmentView(c.number(), c.dueDate(), c.amount());
-    }
-
-    /** 10,5 em vez de 10,5000000000; e 100 em vez de 1E+2. */
-    private static BigDecimal plain(BigDecimal value) {
-        BigDecimal stripped = value.stripTrailingZeros();
-        return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
     }
 }

@@ -85,6 +85,10 @@ public class InvoiceItem extends TenantEntity {
                 unitPrice, totalAmount, inProductsTotal, orderReference, orderLineReference);
     }
 
+    public UUID getInvoiceId() {
+        return invoiceId;
+    }
+
     public int getLineNumber() {
         return lineNumber;
     }

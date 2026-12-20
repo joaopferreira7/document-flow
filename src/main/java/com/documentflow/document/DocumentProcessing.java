@@ -10,6 +10,7 @@ import com.documentflow.document.storage.FileStorage;
 import com.documentflow.shared.taxid.AccessKey;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -38,13 +39,16 @@ public class DocumentProcessing {
     }
 
     /** O que foi registrado no envio, para conferir o arquivo antes de ler. */
-    public record StoredFile(DocumentType type, long sizeBytes, String sha256, String storageKey) {
+    public record StoredFile(DocumentType type, long sizeBytes, String sha256, String storageKey,
+            UUID uploadedBy, Instant uploadedAt) {
     }
 
     /**
      * O que a leitura descobriu sobre o arquivo.
      *
      * @param companyId nulo quando ainda não dá para saber de qual empresa é (cancelamento sem a nota)
+     *                  ou quando o arquivo é de várias (CSV)
+     * @param accessKey nula no CSV, que não é de uma nota só
      */
     public record Extraction(UUID companyId, AccessKey accessKey, String extractorVersion) {
     }
@@ -52,7 +56,8 @@ public class DocumentProcessing {
     @Transactional(readOnly = true)
     public StoredFile describe(UUID documentId) {
         Document d = find(documentId);
-        return new StoredFile(d.getType(), d.getSizeBytes(), d.getSha256(), d.getStorageKey());
+        return new StoredFile(d.getType(), d.getSizeBytes(), d.getSha256(), d.getStorageKey(), d.getUploadedBy(),
+                d.getCreatedAt());
     }
 
     public InputStream open(StoredFile file) throws IOException {
@@ -66,7 +71,7 @@ public class DocumentProcessing {
         issues.deleteByDocumentId(documentId);
     }
 
-    /** Para os tipos que ainda não são lidos: o arquivo está íntegro e nada foi extraído. */
+    /** Para os tipos que ainda não são lidos (PDF): o arquivo está íntegro e nada foi extraído. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void processed(UUID documentId) {
         move(documentId, DocumentStatus.PROCESSED, null);
@@ -74,7 +79,8 @@ public class DocumentProcessing {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void processed(UUID documentId, Extraction extraction) {
-        find(documentId).describeContent(extraction.companyId(), extraction.accessKey().value(),
+        AccessKey accessKey = extraction.accessKey();
+        find(documentId).describeContent(extraction.companyId(), accessKey == null ? null : accessKey.value(),
                 extraction.extractorVersion());
         move(documentId, DocumentStatus.PROCESSED, null);
     }

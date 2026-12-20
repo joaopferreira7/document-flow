@@ -8,7 +8,7 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**Fase 4, NF-e.** O XML de uma NF-e vira nota, itens, parcelas e fornecedor, e o XML de cancelamento cancela a nota, chegue antes ou depois dela. O que não serve é rejeitado com a lista dos problemas. Pedidos e pagamentos em CSV são a próxima fase; por enquanto, de CSV e PDF o sistema só confere que o arquivo está íntegro. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
+**Fase 5, pedidos e pagamentos.** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; e o sistema vincula a nota ao pedido, item a item, e o pagamento à nota, em qualquer ordem de chegada. O que não serve é rejeitado com a lista dos problemas. Apontar o que não bate é a próxima fase; do PDF o sistema só confere que o arquivo está íntegro. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 O que já existe:
 
@@ -20,6 +20,8 @@ O que já existe:
 - Upload tratado como entrada hostil: tipo detectado pelo conteúdo, XML sem DTD, limite por tipo, nome com caminho recusado, o mesmo arquivo não entra duas vezes; download sempre como anexo
 - Leitura da NF-e que confere a chave de acesso com os dados da nota, a soma dos itens e a autorização da SEFAZ. Devolução, nota de entrada ou nota para um CNPJ não cadastrado são rejeitadas, com o motivo campo a campo; nota de homologação, também, fora do perfil `local`
 - A mesma nota em dois arquivos não duplica nem sobrescreve: o segundo fica registrado, com a marca de que o conteúdo confere ou não. Há testes que importam a nota e o cancelamento ao mesmo tempo de propósito
+- CSV de pedidos e pagamentos com modelo para download; uma linha inválida rejeita o arquivo, com a linha e a coluna de cada problema. Reimportar não duplica nada
+- Vinculação automática (número do pedido e do item, GTIN, de-para de códigos, chave de acesso) e manual. O que o usuário criou ou desfez não é alterado por uma nova importação
 - Histórico de estados do documento, listagem com filtros e paginação
 - Fila com o banco como fonte da verdade: nada se perde com o broker fora do ar, e um resultado atrasado de um worker que perdeu o job é descartado. Há testes que derrubam o RabbitMQ e travam um worker de propósito
 - Monólito modular com os pacotes de cada módulo e um teste que falha se um módulo usar o interior de outro (Spring Modulith)
@@ -66,6 +68,17 @@ curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \
 
 # em instantes a nota aparece; itens e parcelas estão em /invoices/{id}
 curl localhost:8080/api/v1/invoices -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# o pedido e os pagamentos dessa nota, também inventados; os modelos vazios saem em /csv-templates/{tipo}
+curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -F type=PURCHASE_ORDER_CSV -F file=@src/test/resources/fixtures/csv/pedidos.csv
+curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -F type=PAYMENT_CSV -F file=@src/test/resources/fixtures/csv/pagamentos.csv
+
+# os vínculos que o sistema fez: nota e pedido, item a item, e os pagamentos
+curl localhost:8080/api/v1/links/invoice-orders -H "Authorization: Bearer $ACCESS_TOKEN"
+curl localhost:8080/api/v1/links/invoice-items -H "Authorization: Bearer $ACCESS_TOKEN"
+curl localhost:8080/api/v1/links/payments -H "Authorization: Bearer $ACCESS_TOKEN"
 
 # o XML de cancelamento muda a nota para CANCELLED
 curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \

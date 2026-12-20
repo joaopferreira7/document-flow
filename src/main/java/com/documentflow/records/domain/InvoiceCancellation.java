@@ -41,6 +41,10 @@ public class InvoiceCancellation extends TenantEntity {
         this.protocol = protocol;
     }
 
+    public String getAccessKey() {
+        return accessKey;
+    }
+
     public UUID getDocumentId() {
         return documentId;
     }

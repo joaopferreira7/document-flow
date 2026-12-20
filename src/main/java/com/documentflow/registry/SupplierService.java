@@ -19,9 +19,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Fornecedores da organização atual. Ninguém os cadastra à mão: eles nascem na importação das notas. */
+/** Fornecedores da organização atual. Ninguém os cadastra à mão: eles nascem na importação. */
 @Service
 public class SupplierService {
+
+    /** Nome de um fornecedor que até agora só apareceu num pagamento, que não traz o nome. */
+    static final String UNNAMED = "(nome não informado)";
 
     private final BusinessPartnerRepository partners;
     private final Clock clock;
@@ -41,6 +44,20 @@ public class SupplierService {
     public UUID ensure(TaxId taxId, String legalName, Instant seenAt) {
         partners.createOrRename(Ids.newId(), TenantContext.current(), taxId.value(), taxId.type().name(), legalName,
                 seenAt, clock.instant());
+        return partners.findByTaxId(taxId.value()).orElseThrow().getId();
+    }
+
+    /**
+     * Id do fornecedor citado num CSV, criado se for novo. O CSV não troca o nome de quem já veio numa
+     * nota: o nome fica como o de uma data anterior a qualquer emissão.
+     *
+     * @param legalName nulo quando o arquivo não informa (pagamentos); qualquer nome o substitui
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID ensureFromCsv(TaxId taxId, String legalName) {
+        partners.createOrRename(Ids.newId(), TenantContext.current(), taxId.value(), taxId.type().name(),
+                legalName == null ? UNNAMED : legalName,
+                legalName == null ? Instant.EPOCH : Instant.EPOCH.plusSeconds(1), clock.instant());
         return partners.findByTaxId(taxId.value()).orElseThrow().getId();
     }
 
