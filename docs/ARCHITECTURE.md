@@ -102,7 +102,7 @@ API e workers são o mesmo artefato. A propriedade `documentflow.worker.enabled`
 | `audit` | Trilha de auditoria | — |
 | `shared` | Contexto de tenant, erros, CNPJ, CPF e chave de acesso, leitura segura de XML, segurança comum | — |
 
-Todos podem usar `shared` e `audit`. Não há ciclos: `processing` não conhece ingestão nem conferência, só chama o `JobHandler` do tipo do job. Quando um módulo precisa avisar outro que está "acima" dele, publica um **evento** (`DocumentUploaded`, `DocumentReprocessRequested`) tratado na mesma transação para criar o job.
+Todos podem usar `shared` e `audit`. Não há ciclos: `processing` não conhece ingestão nem conferência, só chama o `JobHandler` do tipo do job. Quando um módulo precisa avisar outro que está "acima" dele, publica um **evento** (`DocumentUploaded`, `DocumentReprocessRequested`, `RecordsImported`, `ItemCodeChanged`) tratado na mesma transação.
 
 ## 5. Estrutura de pacotes
 
@@ -133,7 +133,7 @@ document-flow/
     │   │   ├── records/
     │   │   ├── processing/        (job, relay, consumidor, recuperação)
     │   │   ├── ingestion/
-    │   │   │   └── parser/        (nfe; csv na Fase 5, danfe na Fase 7)
+    │   │   │   └── parser/        (nfe, csv; danfe na Fase 7)
     │   │   ├── reconciliation/
     │   │   │   ├── matching/
     │   │   │   └── rules/
@@ -206,7 +206,7 @@ sequenceDiagram
 4. **Validação:** escopo, campos obrigatórios, dígitos verificadores, soma dos itens × total, NF autorizada, ambiente de produção (homologação só é aceita no perfil `local`). Detalhes em [Leitura da NF-e](#leitura-da-nf-e).
 5. **Normalização:** ver [DATABASE §5](DATABASE.md#5-normalização).
 6. **Persistência:** *upsert* pela chave de negócio, preservando os IDs de itens para não perder vínculos manuais.
-7. **Conferência:** vinculação, depois regras.
+7. **Conferência:** vinculação (job próprio, `RECONCILIATION`), depois regras (Fase 6).
 8. **Resultado:** divergências criadas, atualizadas ou encerradas.
 
 ### Leitura da NF-e
@@ -245,11 +245,19 @@ stateDiagram-v2
 3. de-para `código do fornecedor → código interno`;
 4. sem acerto: `ITEM_NOT_IN_ORDER`, resolvível manualmente.
 
-Os passos 2 e 3 precisam de um pedido já associado à nota (pelo `xPed` ou manualmente). **Nota sem nenhuma referência** fica em `INVOICE_WITHOUT_ORDER` até o usuário associá-la a um pedido; a partir daí os itens são casados por GTIN e de-para. Sugerir o pedido automaticamente fica para o pós-MVP.
+O número do pedido é procurado entre os pedidos da empresa da nota, qualquer que seja o fornecedor; o `xPed` do cabeçalho vale para o item sem o seu. Um item que cita um pedido existente só se vincula a ele, e mais de um candidato no mesmo critério deixa o item sem vínculo. Os passos 2 e 3 precisam de um pedido já associado à nota (pelo `xPed` ou manualmente). **Nota sem nenhuma referência** fica em `INVOICE_WITHOUT_ORDER` até o usuário associá-la a um pedido; a partir daí os itens são casados por GTIN e de-para. Sugerir o pedido automaticamente fica para o pós-MVP.
 
 Muitos fornecedores não preenchem `xPed`/`nItemPed`, então o de-para e o vínculo manual não são opcionais. **Sem casamento aproximado por descrição no MVP:** falso vínculo é pior que vínculo ausente.
 
-**Pagamento → nota:** pela chave de acesso; depois por número da nota + CNPJ do fornecedor. Valor e data parecidos não criam vínculo automático.
+**Pagamento → nota:** pela chave de acesso; sem chave informada, por número da nota + CNPJ do fornecedor, sempre na mesma empresa. Uma chave que não está no sistema não cai para o número. Com o mesmo número em mais de uma série, vale a única não cancelada, se houver só uma. Valor e data parecidos não criam vínculo automático. O vínculo automático aloca o valor inteiro do pagamento.
+
+**Quando os vínculos são revistos:** a cada importação (job `RECONCILIATION`, que alcança o que o documento trouxe e o que já esperava por ele), então a ordem de chegada não importa; e na hora, ao mudar o de-para ou um vínculo manual. Um *advisory lock* por organização serializa tudo isso.
+
+**A decisão do usuário prevalece:**
+- vínculo criado à mão não é trocado nem apagado pelo automático; vínculo desfeito fica marcado e não volta;
+- ligar um item de nota a um item de pedido substitui o vínculo que o item tinha e liga também a nota ao pedido;
+- desfazer o vínculo de uma nota com um pedido desfaz os de item entre os dois;
+- ligar um pagamento à mão tira o vínculo automático dele. O limite (a soma alocada não passa do valor do pagamento) é conferido ao vincular; se um novo CSV reduzir o valor depois, o vínculo feito à mão continua como estava, e apontar o excesso é papel da conferência (Fase 6).
 
 ### Idempotência das divergências
 Cada divergência tem uma *fingerprint* (regra + chaves de negócio envolvidas) e um hash dos valores comparados:
@@ -271,7 +279,8 @@ Conferências da mesma empresa são serializadas por *advisory lock* do PostgreS
 - **Tempos:** relay a cada 2 s; reaviso após 5 min sem posse; job preso após 5 min. Todos configuráveis em `documentflow.processing.*`.
 - **Filas:** `documentflow.jobs` e `documentflow.jobs.dead`, duráveis e do tipo *quorum*. O aviso só conta como entregue com *publisher confirm*.
 - **Métricas:** `documentflow.jobs{status}` e `documentflow.jobs.oldest.pending.age`, no Micrometer (ainda não expostas por HTTP).
-- **Importação:** relê o arquivo, confere tamanho e SHA-256 e chama o parser do tipo. CSV e PDF ainda não têm parser: para eles, `PROCESSED` significa só "arquivo íntegro".
+- **Importação:** relê o arquivo, confere tamanho e SHA-256 e chama o parser do tipo. PDF ainda não tem parser: para ele, `PROCESSED` significa só "arquivo íntegro". Os CSV processados antes da Fase 5 estão nesse caso até um OWNER ou ADMIN reprocessá-los.
+- **Vinculação:** quem grava registros publica `RecordsImported`, e `reconciliation` cria o job na mesma transação. A falha dele não muda a situação do documento; reprocessá-lo vincula de novo.
 - **Limpeza:** a cada hora, apaga arquivos sem documento e temporários de envio com mais de 1 h.
 - **Relay:** publica jobs `PENDING` com `next_attempt_at` vencido e ainda não despachados; republica se o despacho for antigo demais (cobre perda no broker).
 - **Posse:** `UPDATE ... SET status='RUNNING' WHERE id=? AND status='PENDING'`. Zero linhas significa mensagem repetida: confirma e ignora.
@@ -294,7 +303,7 @@ Conferências da mesma empresa são serializadas por *advisory lock* do PostgreS
 - No MVP os tokens vão no corpo da resposta; quando o front-end React chegar, o refresh token passa a cookie `HttpOnly`, `Secure`, `SameSite`, com proteção CSRF no endpoint de renovação.
 
 ### 9.2 Autorização
-RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-autenticação-usuários-e-organizações)), com `@PreAuthorize` nos casos de uso e negação por padrão. Recurso de outra organização responde **404**, não 403.
+RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-autenticação-usuários-e-organizações)), com `@PreAuthorize` nos controllers e negação por padrão; um teste falha se algum endpoint não declarar quem pode chamá-lo. Recurso de outra organização responde **404**, não 403.
 
 ### 9.3 Isolamento entre organizações
 1. O `organization_id` vem **somente do token**, nunca do request.
@@ -338,10 +347,10 @@ Base `/api/v1`, paginação em todas as listagens, erros em `ProblemDetail`, `X-
 |---|---|
 | Autenticação | `POST /auth/register` · `/login` · `/refresh` · `/logout` · `/switch-organization` |
 | Membros | `GET/PATCH /members` · `GET/POST /invitations` · `POST /invitations/accept` |
-| Cadastros | `/companies` · `GET /suppliers` · `/suppliers/{id}` · `/suppliers/{id}/item-codes` |
+| Cadastros | `/companies` · `GET /suppliers` · `/suppliers/{id}` · `GET/PUT /suppliers/{id}/item-codes` · `DELETE .../item-codes/{id}` |
 | Documentos | `POST/GET /documents` · `GET /documents/{id}` · `/content` · `/history` · `/issues` · `POST /documents/{id}/reprocess` |
 | Registros | `GET /invoices` · `/invoices/{id}` · `/invoices/{id}/sources` · `/purchase-orders` · `/payments` · `GET /csv-templates/{type}` |
-| Vínculos | `POST/DELETE /links/invoice-orders` · `/links/invoice-items` · `/links/payments` |
+| Vínculos | `GET/POST /links/invoice-orders` · `/links/invoice-items` · `/links/payments` · `DELETE .../{id}` |
 | Conferência | `GET /findings` · `GET/PATCH /findings/{id}` · `GET/PUT /rules` · `POST /reconciliations` |
 | Relatórios | `GET /reports/summary` · `/reports/findings.csv` |
 

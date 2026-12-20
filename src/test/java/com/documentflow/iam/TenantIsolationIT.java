@@ -2,8 +2,10 @@ package com.documentflow.iam;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,7 +14,9 @@ import com.documentflow.registry.persistence.CompanyRepository;
 import com.documentflow.shared.taxid.Cnpj;
 import com.documentflow.shared.tenant.TenantContext;
 import com.documentflow.support.ApiIntegrationTest;
+import com.documentflow.support.CsvFiles;
 import com.documentflow.support.NfeXml;
+import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -139,6 +143,78 @@ class TenantIsolationIT extends ApiIntegrationTest {
         mvc.perform(as(second, get("/api/v1/invoices"))).andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].status").value("CANCELLED"))
                 .andExpect(jsonPath("$.content[0].supplier.legalName").value("Outro Nome"));
+    }
+
+    @Test
+    void anotherOrganizationsOrdersPaymentsMappingsAndLinksAreNotFoundEverywhere() throws Exception {
+        Session owner = register("Vínculos A");
+        Session other = register("Vínculos B");
+        NfeXml nfe = new NfeXml();
+        process(csv(other, CsvFiles.orders(CsvFiles.orderLine("PC-1001", 1, "A-1", "10", "5,50")),
+                "PURCHASE_ORDER_CSV"));
+        process(csv(other, CsvFiles.payments(CsvFiles.paymentLine("PAG-1", "100,00", nfe.key(), null)),
+                "PAYMENT_CSV"));
+        uploadAndProcess(other, nfe.bytes());
+        String invoice = firstIdIn(other, "/api/v1/invoices");
+        String invoiceItem = read(other, "/api/v1/invoices/" + invoice, "$.items[0].id");
+        String order = firstIdIn(other, "/api/v1/purchase-orders");
+        String orderItem = read(other, "/api/v1/purchase-orders/" + order, "$.items[0].id");
+        String payment = firstIdIn(other, "/api/v1/payments");
+        String supplier = firstIdIn(other, "/api/v1/suppliers");
+        String mapping = JsonPath.read(mvc.perform(as(other, json(put("/api/v1/suppliers/" + supplier + "/item-codes"),
+                        "{\"supplierCode\": \"P-9\", \"internalCode\": \"A-9\"}")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.id");
+
+        for (String path : new String[] {"/purchase-orders/" + order, "/payments/" + payment,
+                "/suppliers/" + supplier + "/item-codes"}) {
+            mvc.perform(as(owner, get("/api/v1" + path))).andExpect(status().isNotFound());
+            mvc.perform(as(other, get("/api/v1" + path))).andExpect(status().isOk());
+        }
+        for (String path : new String[] {"/purchase-orders", "/payments", "/links/invoice-orders",
+                "/links/invoice-items?invoiceId=" + invoice, "/links/payments?paymentId=" + payment}) {
+            mvc.perform(as(owner, get("/api/v1" + path))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalElements").value(0));
+        }
+
+        mvc.perform(as(owner, json(put("/api/v1/suppliers/" + supplier + "/item-codes"),
+                        "{\"supplierCode\": \"P-9\", \"internalCode\": \"X\"}")))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(owner, delete("/api/v1/suppliers/" + supplier + "/item-codes/" + mapping)))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(owner, json(post("/api/v1/links/invoice-orders"),
+                        "{\"invoiceId\": \"%s\", \"purchaseOrderId\": \"%s\"}".formatted(invoice, order))))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(owner, json(post("/api/v1/links/invoice-items"),
+                        "{\"invoiceItemId\": \"%s\", \"purchaseOrderItemId\": \"%s\"}"
+                                .formatted(invoiceItem, orderItem))))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(owner, json(post("/api/v1/links/payments"),
+                        "{\"paymentId\": \"%s\", \"invoiceId\": \"%s\"}".formatted(payment, invoice))))
+                .andExpect(status().isNotFound());
+        for (String kind : new String[] {"invoice-orders", "invoice-items", "payments"}) {
+            String link = firstIdIn(other, "/api/v1/links/" + kind);
+            mvc.perform(as(owner, delete("/api/v1/links/" + kind + "/" + link))).andExpect(status().isNotFound());
+            mvc.perform(as(other, get("/api/v1/links/" + kind))).andExpect(jsonPath("$.totalElements").value(1));
+        }
+
+        // um registro próprio não se liga a um alheio
+        uploadAndProcess(owner, nfe.bytes());
+        String ownInvoice = firstIdIn(owner, "/api/v1/invoices");
+        mvc.perform(as(owner, json(post("/api/v1/links/invoice-orders"),
+                        "{\"invoiceId\": \"%s\", \"purchaseOrderId\": \"%s\"}".formatted(ownInvoice, order))))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(owner, get("/api/v1/links/invoice-orders")))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    private String csv(Session session, byte[] file, String type) throws Exception {
+        return JsonPath.read(upload(session, "dados.csv", file, type).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private String read(Session session, String url, String path) throws Exception {
+        return JsonPath.read(mvc.perform(as(session, get(url))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), path);
     }
 
     /** O mesmo arquivo em outra organização não é duplicado: responder 409 vazaria o id alheio. */

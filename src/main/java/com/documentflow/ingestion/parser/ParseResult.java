@@ -2,6 +2,8 @@ package com.documentflow.ingestion.parser;
 
 import com.documentflow.document.DocumentIssue;
 import com.documentflow.records.InvoiceContent;
+import com.documentflow.records.PaymentContent;
+import com.documentflow.records.PurchaseOrderContent;
 import com.documentflow.shared.taxid.AccessKey;
 import com.documentflow.shared.taxid.Cnpj;
 import com.documentflow.shared.taxid.TaxId;
@@ -18,5 +20,23 @@ public sealed interface ParseResult {
     }
 
     record Cancellation(AccessKey accessKey, Instant cancelledAt, String protocol) implements ParseResult {
+    }
+
+    record PurchaseOrders(List<CsvOrder> orders) implements ParseResult {
+    }
+
+    record Payments(List<CsvPayment> payments) implements ParseResult {
+    }
+
+    /**
+     * Um pedido do CSV.
+     *
+     * @param lines linhas do arquivo que o formam, para apontar um problema que só se descobre depois
+     */
+    record CsvOrder(Cnpj company, TaxId supplier, String supplierName, PurchaseOrderContent content,
+            List<Integer> lines) {
+    }
+
+    record CsvPayment(Cnpj company, TaxId supplier, PaymentContent content, int line) {
     }
 }

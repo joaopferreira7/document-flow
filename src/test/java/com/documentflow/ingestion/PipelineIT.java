@@ -269,7 +269,9 @@ class PipelineIT extends ApiIntegrationTest {
         mvc.perform(as(admin, post("/api/v1/documents/" + id + "/reprocess"))).andExpect(status().isConflict());
         relay.dispatchDue();
         awaitStatus(id, "PROCESSED");
-        assertThat(jdbc.sql("SELECT count(*) FROM processing_job WHERE document_id = :id AND status = 'SUCCEEDED'")
+        assertThat(jdbc.sql("""
+                        SELECT count(*) FROM processing_job
+                        WHERE document_id = :id AND job_type = 'INGESTION' AND status = 'SUCCEEDED'""")
                 .param("id", UUID.fromString(id)).query(Long.class).single()).isEqualTo(2);
     }
 
@@ -321,9 +323,11 @@ class PipelineIT extends ApiIntegrationTest {
         return JsonPath.read(body, "$.content[*].toStatus");
     }
 
-    /** O job mais recente do documento. */
+    /** O job de importação mais recente do documento. */
     private Map<String, Object> job(String documentId) {
-        return jdbc.sql("SELECT * FROM processing_job WHERE document_id = :id ORDER BY created_at DESC, id DESC LIMIT 1")
+        return jdbc.sql("""
+                        SELECT * FROM processing_job WHERE document_id = :id AND job_type = 'INGESTION'
+                        ORDER BY created_at DESC, id DESC LIMIT 1""")
                 .param("id", UUID.fromString(documentId)).query().singleRow();
     }
 

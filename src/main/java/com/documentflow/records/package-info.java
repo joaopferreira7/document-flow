@@ -1,5 +1,5 @@
 /**
- * Notas fiscais de compra e seus cancelamentos, já normalizados. Pedidos e pagamentos chegam na Fase 5.
+ * Notas fiscais de compra, seus cancelamentos, pedidos de compra e pagamentos, já normalizados.
  * Responsabilidades e dependências em docs/ARCHITECTURE.md, seção 4.
  */
 package com.documentflow.records;

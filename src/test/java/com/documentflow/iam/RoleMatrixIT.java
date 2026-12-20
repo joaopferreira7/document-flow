@@ -1,12 +1,16 @@
 package com.documentflow.iam;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.documentflow.support.ApiIntegrationTest;
+import com.documentflow.support.CsvFiles;
+import com.jayway.jsonpath.JsonPath;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +49,10 @@ class RoleMatrixIT extends ApiIntegrationTest {
     private String documentId;
     private String invoiceId;
     private String supplierId;
+    private String invoiceItemId;
+    private String orderId;
+    private String orderItemId;
+    private String paymentId;
 
     @BeforeAll
     void createOneMemberPerRole() throws Exception {
@@ -58,6 +66,48 @@ class RoleMatrixIT extends ApiIntegrationTest {
         documentId = uploadAndProcess(owner, nfeXml());
         invoiceId = firstIdIn(owner, "/api/v1/invoices");
         supplierId = firstIdIn(owner, "/api/v1/suppliers");
+        csv(owner, CsvFiles.orders(CsvFiles.orderLine("PC-1001", 1, "A-1", "10", "5,50")), "PURCHASE_ORDER_CSV");
+        csv(owner, CsvFiles.payments(CsvFiles.paymentLine("PAG-1", "10,00", null, null)), "PAYMENT_CSV");
+        orderId = firstIdIn(owner, "/api/v1/purchase-orders");
+        paymentId = firstIdIn(owner, "/api/v1/payments");
+        invoiceItemId = read("/api/v1/invoices/" + invoiceId, "$.items[0].id");
+        orderItemId = read("/api/v1/purchase-orders/" + orderId, "$.items[0].id");
+    }
+
+    private void csv(Session session, byte[] file, String type) throws Exception {
+        process(JsonPath.read(upload(session, "dados.csv", file, type).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString(), "$.id"));
+    }
+
+    private String read(String url, String path) throws Exception {
+        return JsonPath.read(mvc.perform(as(sessions.get("OWNER"), get(url))).andReturn().getResponse()
+                .getContentAsString(), path);
+    }
+
+    private MockHttpServletRequestBuilder mapping() {
+        return json(put("/api/v1/suppliers/" + supplierId + "/item-codes"),
+                "{\"supplierCode\": \"P-9\", \"internalCode\": \"A-9\"}");
+    }
+
+    private MockHttpServletRequestBuilder link(String kind) {
+        String body = switch (kind) {
+            case "invoice-orders" -> "{\"invoiceId\": \"%s\", \"purchaseOrderId\": \"%s\"}"
+                    .formatted(invoiceId, orderId);
+            case "invoice-items" -> "{\"invoiceItemId\": \"%s\", \"purchaseOrderItemId\": \"%s\"}"
+                    .formatted(invoiceItemId, orderItemId);
+            default -> "{\"paymentId\": \"%s\", \"invoiceId\": \"%s\"}".formatted(paymentId, invoiceId);
+        };
+        return json(post("/api/v1/links/" + kind), body);
+    }
+
+    /** Cria o que o perfil em teste vai tentar apagar, e devolve o id. */
+    private String idAsOwner(MockHttpServletRequestBuilder create) {
+        try {
+            return JsonPath.read(mvc.perform(as(sessions.get("OWNER"), create)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(), "$.id");
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     Stream<Arguments> matrix() {
@@ -83,7 +133,24 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 new Endpoint("POST /documents/{id}/reprocess", OPERATORS),
                 new Endpoint("GET /invoices", ALL),
                 new Endpoint("GET /invoices/{id}", ALL),
-                new Endpoint("GET /invoices/{id}/sources", ALL));
+                new Endpoint("GET /invoices/{id}/sources", ALL),
+                new Endpoint("GET /purchase-orders", ALL),
+                new Endpoint("GET /purchase-orders/{id}", ALL),
+                new Endpoint("GET /payments", ALL),
+                new Endpoint("GET /payments/{id}", ALL),
+                new Endpoint("GET /csv-templates/{type}", ALL),
+                new Endpoint("GET /suppliers/{id}/item-codes", ALL),
+                new Endpoint("PUT /suppliers/{id}/item-codes", MANAGERS),
+                new Endpoint("DELETE /suppliers/{id}/item-codes/{mappingId}", MANAGERS),
+                new Endpoint("GET /links/invoice-orders", ALL),
+                new Endpoint("POST /links/invoice-orders", OPERATORS),
+                new Endpoint("DELETE /links/invoice-orders/{id}", OPERATORS),
+                new Endpoint("GET /links/invoice-items", ALL),
+                new Endpoint("POST /links/invoice-items", OPERATORS),
+                new Endpoint("DELETE /links/invoice-items/{id}", OPERATORS),
+                new Endpoint("GET /links/payments", ALL),
+                new Endpoint("POST /links/payments", OPERATORS),
+                new Endpoint("DELETE /links/payments/{id}", OPERATORS));
         return endpoints.stream().flatMap(e -> ALL.stream().sorted()
                 .map(role -> Arguments.of(e.name(), role, e.allowed().contains(role))));
     }
@@ -138,6 +205,26 @@ class RoleMatrixIT extends ApiIntegrationTest {
             case "GET /invoices" -> get("/api/v1/invoices");
             case "GET /invoices/{id}" -> get("/api/v1/invoices/" + invoiceId);
             case "GET /invoices/{id}/sources" -> get("/api/v1/invoices/" + invoiceId + "/sources");
+            case "GET /purchase-orders" -> get("/api/v1/purchase-orders");
+            case "GET /purchase-orders/{id}" -> get("/api/v1/purchase-orders/" + orderId);
+            case "GET /payments" -> get("/api/v1/payments");
+            case "GET /payments/{id}" -> get("/api/v1/payments/" + paymentId);
+            case "GET /csv-templates/{type}" -> get("/api/v1/csv-templates/PAYMENT_CSV");
+            case "GET /suppliers/{id}/item-codes" -> get("/api/v1/suppliers/" + supplierId + "/item-codes");
+            case "PUT /suppliers/{id}/item-codes" -> mapping();
+            case "DELETE /suppliers/{id}/item-codes/{mappingId}" -> delete("/api/v1/suppliers/" + supplierId
+                    + "/item-codes/" + idAsOwner(mapping()));
+            case "GET /links/invoice-orders" -> get("/api/v1/links/invoice-orders");
+            case "POST /links/invoice-orders" -> link("invoice-orders");
+            case "DELETE /links/invoice-orders/{id}" -> delete("/api/v1/links/invoice-orders/"
+                    + idAsOwner(link("invoice-orders")));
+            case "GET /links/invoice-items" -> get("/api/v1/links/invoice-items");
+            case "POST /links/invoice-items" -> link("invoice-items");
+            case "DELETE /links/invoice-items/{id}" -> delete("/api/v1/links/invoice-items/"
+                    + idAsOwner(link("invoice-items")));
+            case "GET /links/payments" -> get("/api/v1/links/payments");
+            case "POST /links/payments" -> link("payments");
+            case "DELETE /links/payments/{id}" -> delete("/api/v1/links/payments/" + idAsOwner(link("payments")));
             default -> throw new IllegalArgumentException(endpoint);
         };
     }

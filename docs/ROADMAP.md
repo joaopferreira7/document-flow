@@ -55,10 +55,10 @@
 
 ## Fase 5 — Pedidos e pagamentos
 
-- [ ] Importação CSV com relatório de erros e modelos para download
-- [ ] Vinculação automática e manual; de-para de itens
+- [x] Importação CSV com relatório de erros e modelos para download
+- [x] Vinculação automática e manual; de-para de itens
 
-**Pronto quando:** reimportar o mesmo arquivo ou pedido não duplica nada e preserva vínculos manuais.
+**Pronto quando:** reimportar o mesmo arquivo ou pedido não duplica nada e preserva vínculos manuais. Passou localmente em 19/12/2026, em Java 25 (486 testes): `LinkingIT` reprocessa o mesmo documento, reenvia o mesmo conteúdo em outro arquivo e muda um preço, e confere que ids, vínculos manuais e vínculos desfeitos continuam iguais.
 
 ## Fase 6 — Motor de conferência
 
