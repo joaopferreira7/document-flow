@@ -8,6 +8,7 @@
 - Tabelas e colunas em `snake_case`, em inglês, nomes no singular.
 - PK `id uuid` (UUIDv7, ordenável no tempo, gerado na aplicação).
 - Toda tabela de negócio tem `organization_id uuid not null`, `UNIQUE (organization_id, id)` e FKs **compostas** para outras tabelas de negócio. As tabelas abaixo omitem essa coluna repetida quando marcadas com 🏢.
+- Toda tabela com `organization_id`, e `organization` pelo `id`, tem Row-Level Security (política `tenant_isolation`, ver [ARCHITECTURE §9.3](ARCHITECTURE.md#93-isolamento-entre-organizações)). Uma tabela nova precisa da sua na migração que a cria.
 - `created_at` e `updated_at` em `timestamptz`; datas sem hora em `date`.
 - `version bigint` (controle otimista) onde há edição concorrente.
 - Dinheiro `numeric(15,2)`, quantidade `numeric(15,4)`, preço unitário `numeric(21,10)`, conforme a precisão da NF-e. **Nunca** `float`. Em Java, `BigDecimal` comparado com `compareTo`.

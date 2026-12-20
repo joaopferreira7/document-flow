@@ -8,13 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.documentflow.support.ApiIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 class AuthFlowIT extends ApiIntegrationTest {
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     @Test
     void registerCreatesOrganizationOwnerAndFirstCompanyThenLoginWorks() throws Exception {
@@ -95,8 +90,8 @@ class AuthFlowIT extends ApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(detail(locked)).isEqualTo("E-mail ou senha inválidos.");
-        assertThat(jdbc.queryForObject("select locked_until is not null from app_user where lower(email) = ?",
-                Boolean.class, owner.email())).isTrue();
+        assertThat(jdbc.sql("select locked_until is not null from app_user where lower(email) = ?")
+                .param(owner.email()).query(Boolean.class).single()).isTrue();
     }
 
     @Test
@@ -158,8 +153,8 @@ class AuthFlowIT extends ApiIntegrationTest {
     }
 
     private Integer audit(String userId, String action) {
-        return jdbc.queryForObject("select count(*) from audit_log where actor_user_id = ?::uuid and action = ?",
-                Integer.class, userId, action);
+        return jdbc.sql("select count(*) from audit_log where actor_user_id = ?::uuid and action = ?")
+                .params(userId, action).query(Integer.class).single();
     }
 
     private static String detail(String problem) {

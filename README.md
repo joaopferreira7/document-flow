@@ -8,7 +8,7 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**MVP completo (Fases 0 a 7).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. A próxima fase é o endurecimento, antes de qualquer dado real: o plano está em [docs/ROADMAP.md](docs/ROADMAP.md).
+**MVP completo (Fases 0 a 7).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. O endurecimento (Fase 8) está em andamento, com o Row-Level Security pronto; o que falta antes de qualquer dado real está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Demonstração
 
@@ -65,7 +65,7 @@ O que já existe:
 
 - Cadastro de organização com o primeiro usuário (OWNER) e a primeira empresa; login com JWT RS256 de 15 min e refresh token opaco rotacionado a cada uso. Se um refresh token já trocado reaparece, a sessão inteira é derrubada
 - Quatro perfis (OWNER, ADMIN, ANALYST, VIEWER), convites de uso único, troca de organização para quem participa de mais de uma
-- Isolamento entre organizações com `@TenantId` do Hibernate e FKs compostas no banco; recurso de outra organização responde 404. Testes tentam o vazamento de propósito
+- Isolamento entre organizações com `@TenantId` do Hibernate, Row-Level Security e FKs compostas no banco; recurso de outra organização responde 404. Testes tentam o vazamento de propósito
 - CNPJ alfanumérico (válido desde julho de 2026) validado pelo dígito verificador
 - Senhas com Argon2id, bloqueio temporário de conta e limite por IP; trilha de auditoria que a aplicação só consegue inserir
 - Upload tratado como entrada hostil: tipo detectado pelo conteúdo, XML sem DTD, limite por tipo, nome com caminho recusado, o mesmo arquivo não entra duas vezes; download sempre como anexo

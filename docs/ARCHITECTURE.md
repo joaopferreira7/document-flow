@@ -13,7 +13,7 @@ As três primeiras mudam o que foi pedido ou o custo do projeto e foram **aprova
 | **D2** ✅ | RabbitMQ no MVP | **Sim**, apenas como transporte; o banco é a fonte da verdade | Só PostgreSQL (`SKIP LOCKED`) |
 | **D3** ✅ | Escopo de PDF | **Só a chave de acesso** de PDF com texto | Extração completa e OCR |
 | D4 | Java | 21 (como pedido) | 25, também LTS e já instalado na sua máquina |
-| D5 | Multi-tenancy | Esquema compartilhado + `@TenantId` + FKs compostas; RLS antes de dados reais | Esquema ou banco por cliente |
+| D5 | Multi-tenancy | Esquema compartilhado + `@TenantId` + FKs compostas; RLS como segunda barreira | Esquema ou banco por cliente |
 | D6 | Autenticação | Implementada com Spring Security | Keycloak |
 | D7 | Redis | **Fora do MVP** | Incluir desde o início |
 | D8 | Armazenamento | Disco local atrás de uma interface; S3 depois | S3-compatível desde o início |
@@ -333,11 +333,12 @@ RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-au
 1. O `organization_id` vem **somente do token**, nunca do request.
 2. Hibernate `@TenantId` filtra e preenche as consultas JPA.
 3. FKs compostas `(organization_id, id)` impedem referência cruzada no banco.
-4. SQL nativo ignora o `@TenantId`: cada consulta nativa filtra explicitamente e tem teste.
-5. Componentes que atuam antes de existir um tenant ou entre tenants filtram explicitamente: o relay e o agendador diário (`processing_job` e lista de empresas) e o `iam` (login, convite e refresh buscam por e-mail ou hash de token). No `iam` isso é um escopo de sistema declarado no código (`TenantContext.callAsSystem`), aberto **antes** da transação, porque o Hibernate fixa a organização ao abrir a sessão. O worker define o contexto a partir do job e o limpa ao terminar.
-   Sem organização no contexto, o filtro usa uma organização que não existe: nenhuma linha é lida e a gravação de entidade com organização é recusada. O padrão é falhar fechado.
+4. SQL nativo ignora o `@TenantId`: cada consulta nativa filtra explicitamente e tem teste. O Row-Level Security (item 7) é a segunda barreira, para o filtro esquecido.
+5. Componentes que atuam antes de existir um tenant ou entre tenants declaram um escopo de sistema no código (`TenantContext.callAsSystem`): o `iam` (login, convite e refresh buscam por e-mail ou hash de token), o relay, a descoberta da organização de um job, a recuperação de jobs presos, as métricas da fila, o agendador diário e a limpeza de arquivos. O escopo é aberto **antes** da transação, porque a organização é fixada quando a sessão e a conexão são abertas. O worker define o contexto a partir do job e o limpa ao terminar.
+   Sem organização no contexto, nenhuma linha é lida e a gravação é recusada. O padrão é falhar fechado.
 6. Testes automatizados tentam acessar, com o token da organização B, cada recurso da A.
-7. **Antes de receber dados reais:** Row-Level Security no PostgreSQL, com usuário de aplicação separado do dono das tabelas. Os dois usuários já são criados desde a primeira migração.
+7. **Row-Level Security** no PostgreSQL (migração V11). A aplicação entra com um usuário que não é dono das tabelas e, em cada conexão entregue, informa a organização (`app.organization_id`). A política de cada tabela só deixa passar as linhas dela, ou tudo no escopo de sistema; `audit_log` aceita inserir sem organização, e `app_user`, que é global, fica de fora. Não usa `FORCE`: o dono das tabelas, das migrações, não é filtrado. Um teste falha se uma tabela nova com `organization_id` não tiver política.
+   **Limite:** protege contra consulta sem filtro, e não contra injeção de SQL, que poderia trocar a marca.
 
 ### 9.4 Upload e arquivos
 | Ameaça | Controle |
