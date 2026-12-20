@@ -58,7 +58,9 @@ public class JobWorker {
     /** Chamado a cada mensagem. Nunca lança: o que der errado fica registrado no job ou é recuperado depois. */
     public void execute(UUID jobId) {
         try {
-            store.organizationOf(jobId).ifPresent(organizationId -> inContext(organizationId, jobId, () -> run(jobId)));
+            // a mensagem só traz o id: descobrir de quem é o job atravessa organizações
+            TenantContext.callAsSystem(() -> store.organizationOf(jobId))
+                    .ifPresent(organizationId -> inContext(organizationId, jobId, () -> run(jobId)));
         } catch (RuntimeException e) {
             // o job continua PENDING (o relay avisa de novo) ou RUNNING (a recuperação devolve)
             log.error("Não foi possível executar o job {}", jobId, e);
@@ -69,8 +71,8 @@ public class JobWorker {
     public int recoverStuck() {
         Instant limit = clock.instant().minus(timeout);
         int recovered = 0;
-        for (UUID jobId : store.stuck(limit, 50)) {
-            UUID organizationId = store.organizationOf(jobId).orElseThrow();
+        for (UUID jobId : TenantContext.callAsSystem(() -> store.stuck(limit, 50))) {
+            UUID organizationId = TenantContext.callAsSystem(() -> store.organizationOf(jobId)).orElseThrow();
             boolean[] done = {false};
             try {
                 inContext(organizationId, jobId, () -> tx.executeWithoutResult(status ->

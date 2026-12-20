@@ -1,6 +1,7 @@
 package com.documentflow.processing.worker;
 
 import com.documentflow.processing.store.JobStore;
+import com.documentflow.shared.tenant.TenantContext;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
@@ -24,7 +25,7 @@ class JobMetrics implements MeterBinder {
     @Override
     public void bindTo(MeterRegistry registry) {
         for (String status : List.of("PENDING", "RUNNING", "SUCCEEDED", "FAILED", "DEAD")) {
-            Gauge.builder("documentflow.jobs", store, s -> s.count(status))
+            Gauge.builder("documentflow.jobs", store, s -> TenantContext.callAsSystem(() -> s.count(status)))
                     .tag("status", status)
                     .register(registry);
         }
@@ -34,6 +35,6 @@ class JobMetrics implements MeterBinder {
     }
 
     private double oldestPendingSeconds(JobStore jobs) {
-        return jobs.oldestPending().map(since -> Duration.between(since, clock.instant()).toSeconds()).orElse(0L);
+        return TenantContext.callAsSystem(jobs::oldestPending).map(since -> Duration.between(since, clock.instant()).toSeconds()).orElse(0L);
     }
 }

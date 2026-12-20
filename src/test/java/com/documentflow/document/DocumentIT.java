@@ -22,13 +22,8 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 class DocumentIT extends ApiIntegrationTest {
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     @Test
     void uploadStoresTheFileAndQueuesTheDocument() throws Exception {
@@ -197,8 +192,8 @@ class DocumentIT extends ApiIntegrationTest {
     }
 
     private int auditCount(String documentId, String action) {
-        return jdbc.queryForObject("select count(*) from audit_log where entity_id = ?::uuid and action = ?",
-                Integer.class, documentId, action);
+        return jdbc.sql("select count(*) from audit_log where entity_id = ?::uuid and action = ?")
+                .params(documentId, action).query(Integer.class).single();
     }
 
     private static List<Path> filesOf(Session session) throws IOException {
@@ -228,11 +223,11 @@ class DocumentIT extends ApiIntegrationTest {
         String instant = "2030-01-01T00:00:00Z";
         for (String[] change : new String[][] {
                 {"ffffffff-0000-7000-8000-", "PROCESSING"}, {"00000000-0000-7000-8000-", "PROCESSED"}}) {
-            jdbc.update("""
+            jdbc.sql("""
                     INSERT INTO document_status_history (id, organization_id, document_id, to_status, occurred_at,
                         created_at, updated_at)
                     VALUES (?::uuid, ?::uuid, ?::uuid, ?, ?::timestamptz, now(), now())
-                    """, change[0] + id.substring(24), owner.organizationId(), id, change[1], instant);
+                    """).params(change[0] + id.substring(24), owner.organizationId(), id, change[1], instant).update();
         }
 
         mvc.perform(as(owner, get("/api/v1/documents/" + id + "/history")))

@@ -1,6 +1,7 @@
 package com.documentflow.processing.relay;
 
 import com.documentflow.processing.store.JobStore;
+import com.documentflow.shared.tenant.TenantContext;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,7 +36,8 @@ public class JobRelay {
 
     /** @return quantos jobs o broker confirmou */
     public int dispatchDue() {
-        return tx.execute(status -> {
+        // a fila é uma só para todas as organizações; o escopo é aberto antes da transação
+        return TenantContext.callAsSystem(() -> tx.execute(status -> {
             Instant now = clock.instant();
             int sent = 0;
             for (UUID jobId : store.lockDue(now, now.minus(redispatchAfter), BATCH)) {
@@ -46,6 +48,6 @@ public class JobRelay {
                 sent++;
             }
             return sent;
-        });
+        }));
     }
 }

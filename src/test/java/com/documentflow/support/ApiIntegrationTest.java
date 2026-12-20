@@ -19,11 +19,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Base dos testes de API: aplicação inteira, Postgres e RabbitMQ reais (Testcontainers). */
 @SpringBootTest(properties = "documentflow.scheduling.enabled=false")
@@ -37,8 +39,17 @@ public abstract class ApiIntegrationTest {
 
     @Autowired
     protected MockMvc mvc;
-    @Autowired
+    /**
+     * Para preparar e conferir dados por fora da aplicação. Usa o superusuário do banco, que não passa
+     * pelas políticas de linha; a aplicação continua ligada com o usuário dela.
+     */
     protected JdbcClient jdbc;
+
+    @Autowired
+    void connectAsAdministrator(PostgreSQLContainer postgres) {
+        jdbc = JdbcClient.create(new DriverManagerDataSource(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+    }
     @Autowired
     protected JobWorker worker;
 

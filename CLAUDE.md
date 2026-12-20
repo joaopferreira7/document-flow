@@ -41,7 +41,7 @@ Leia só a seção necessária, não o documento inteiro.
 
 ## Regras que quebram o projeto se esquecidas
 
-- **Isolamento:** `organization_id` vem só do token. SQL nativo ignora o `@TenantId`: filtre a organização na consulta e cubra com teste. Recurso de outra organização responde 404, não 403.
+- **Isolamento:** `organization_id` vem só do token. SQL nativo ignora o `@TenantId`: filtre a organização na consulta e cubra com teste. O banco também tem Row-Level Security: tabela nova com `organization_id` precisa de política na migração, e fluxo sem organização declara `TenantContext.callAsSystem` antes da transação. Recurso de outra organização responde 404, não 403.
 - **Módulos:** um módulo só usa as classes da raiz do pacote do outro. `ModularityTests` falha se usar o interior ou criar ciclo.
 - **Endpoints:** todo endpoint declara quem pode chamá-lo. `RoleMatrixIT` falha se faltar.
 - **Banco:** a estrutura só muda por uma migração Flyway nova. Nunca edite uma que já foi enviada.
