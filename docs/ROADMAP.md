@@ -79,7 +79,7 @@
 
 **Pronto quando:** os [critérios de sucesso do MVP](PRODUCT.md#54-critérios-de-sucesso-do-mvp) estão atendidos.
 
-**Resultado (20/12/2026):** `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 305 de integração). `samples/demo.sh` num ambiente novo, com a imagem em Java 21, apontou as seis divergências da tabela do README; `DANFE_WITHOUT_XML`, que só dispara no dia seguinte, é coberta por `DanfeIT`. A V10 foi aplicada sobre uma cópia do volume existente (versão 6 para 10, documentos preservados). Para o ambiente completo, o comando é `docker compose --profile full up`; o `docker compose up` simples sobe só a infraestrutura. O CI ainda não rodou.
+**Resultado (20/12/2026):** `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 305 de integração). `samples/demo.sh` num ambiente novo, com a imagem em Java 21, apontou as seis divergências da tabela do README; `DANFE_WITHOUT_XML`, que só dispara no dia seguinte, é coberta por `DanfeIT`. A V10 foi aplicada sobre uma cópia do volume existente (versão 6 para 10, documentos preservados). Para o ambiente completo, o comando é `docker compose --profile full up`; o `docker compose up` simples sobe só a infraestrutura. Confirmada no GitHub Actions (Java 21) no commit `8ee641f`.
 
 ## Fase 8 — Endurecimento (antes de dados reais)
 
