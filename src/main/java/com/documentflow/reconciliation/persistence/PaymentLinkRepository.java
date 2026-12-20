@@ -12,4 +12,7 @@ public interface PaymentLinkRepository extends JpaRepository<PaymentLink, UUID>,
     List<PaymentLink> findByPaymentIdIn(Collection<UUID> paymentIds);
 
     List<PaymentLink> findByInvoiceIdIn(Collection<UUID> invoiceIds);
+
+    /** Os vínculos ativos da organização atual. */
+    List<PaymentLink> findByRejectedFalse();
 }

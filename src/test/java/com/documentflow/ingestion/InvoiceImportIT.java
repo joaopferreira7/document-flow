@@ -84,7 +84,7 @@ class InvoiceImportIT extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.companyId").value(companyIdOf(owner)))
                 .andExpect(jsonPath("$.relatedAccessKey").value(nfe.key()));
         assertThat(jdbc.sql("SELECT extractor_version FROM document WHERE id = :id")
-                .param("id", UUID.fromString(documentId)).query(String.class).single()).isEqualTo("nfe-1");
+                .param("id", UUID.fromString(documentId)).query(String.class).single()).isEqualTo("nfe-2");
         invoice(nfe).andExpect(jsonPath("$.accessKey").value(nfe.key()))
                 .andExpect(jsonPath("$.series").value(1))
                 .andExpect(jsonPath("$.number").value(1042))
@@ -227,6 +227,20 @@ class InvoiceImportIT extends ApiIntegrationTest {
         for (String documentId : List.of(first, sameContent, otherTotal, otherItem)) {
             document(documentId).andExpect(jsonPath("$.status").value("PROCESSED"));
         }
+    }
+
+    /** Notas gravadas antes de o desconto ser lido não podem parecer alteradas quando reenviadas. */
+    @Test
+    void aResentFileOfAnInvoiceReadBeforeTheDiscountExistedIsNotADifferentVersion() throws Exception {
+        NfeXml nfe = new NfeXml();
+        uploadAndProcess(owner, nfe.bytes());
+        jdbc.sql("UPDATE invoice_item SET discount_amount = NULL WHERE organization_id = :org")
+                .param("org", UUID.fromString(owner.organizationId())).update();
+
+        uploadAndProcess(owner, nfe.comment("de novo").bytes());
+
+        mvc.perform(as(owner, get("/api/v1/invoices/" + firstIdIn(owner, "/api/v1/invoices") + "/sources")))
+                .andExpect(jsonPath("$.content[*].contentDiffers", contains(false, false)));
     }
 
     @Test

@@ -62,13 +62,13 @@
 
 ## Fase 6 — Motor de conferência
 
-- [ ] `ValidationRule` e o catálogo de regras, em TDD
-- [ ] Configuração por organização; fingerprint, reabertura e encerramento
-- [ ] Tratamento de divergências; conferência sob demanda e agendada
-- [ ] Decidir se a comparação de preço considera o desconto do item (`vDesc`), que a leitura da NF-e ainda não extrai
-- [ ] Cobertura mínima do RNF-12 exigida no CI, com JaCoCo (hoje é medida à mão)
+- [x] `ValidationRule` e o catálogo de regras, em TDD (17 regras; `DANFE_WITHOUT_XML` é da Fase 7)
+- [x] Configuração por organização; fingerprint, reabertura e encerramento
+- [x] Tratamento de divergências; conferência sob demanda e agendada
+- [x] Decidir se a comparação de preço considera o desconto do item (`vDesc`): considera, e a leitura da NF-e passou a extraí-lo
+- [x] Cobertura mínima do RNF-12 exigida no CI, com JaCoCo
 
-**Pronto quando:** o cenário sintético com divergências plantadas é detectado por completo, sem falsos positivos. **Este é o primeiro momento em que o produto entrega valor de ponta a ponta.**
+**Pronto quando:** o cenário sintético com divergências plantadas é detectado por completo, sem falsos positivos. **Este é o primeiro momento em que o produto entrega valor de ponta a ponta.** Passou localmente em 20/12/2026, em Java 25 (573 testes, nas duas ordens): `ReconciliationIT` planta pelo menos uma divergência de cada uma das 17 regras no meio de registros corretos e compara o resultado inteiro, sem sobra nem falta. O CI em Java 21 só confirma depois do push.
 
 ## Fase 7 — Relatórios e DANFE (fecha o MVP)
 

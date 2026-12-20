@@ -22,6 +22,7 @@ Use estas formas: quando passa, a saída é vazia (no `verify`, só um aviso ino
 
 - Durante o trabalho, rode só a classe afetada. A suíte completa fica para o fim.
 - Antes de um push, rode o `verify` nas duas ordens: `-Dfailsafe.runOrder=alphabetical` e `reversealphabetical`. Os testes não podem depender da ordem das classes.
+- O `verify` falha se a cobertura de linhas de um pacote de parsers, regras ou domínio ficar abaixo de 80% (RNF-12). Com `-Dit.test` a conferência de cobertura é pulada.
 - O CI e a imagem Docker rodam em Java 21; a máquina local pode ter um JDK mais novo. O `pom.xml` já compila para 21.
 
 ## Onde ler

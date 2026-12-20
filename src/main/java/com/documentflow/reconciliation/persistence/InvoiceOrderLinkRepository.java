@@ -12,4 +12,7 @@ public interface InvoiceOrderLinkRepository extends JpaRepository<InvoiceOrderLi
     List<InvoiceOrderLink> findByInvoiceIdIn(Collection<UUID> invoiceIds);
 
     List<InvoiceOrderLink> findByPurchaseOrderIdIn(Collection<UUID> purchaseOrderIds);
+
+    /** Os vínculos ativos da organização atual. */
+    List<InvoiceOrderLink> findByRejectedFalse();
 }

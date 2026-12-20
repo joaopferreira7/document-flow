@@ -72,6 +72,7 @@ class NfeParser implements DocumentParser {
     private static final XmlField ITEM_QUANTITY = ITEM.field("prod/qCom", "quantidade");
     private static final XmlField ITEM_UNIT_PRICE = ITEM.field("prod/vUnCom", "valor unitário");
     private static final XmlField ITEM_AMOUNT = ITEM.field("prod/vProd", "valor do item");
+    private static final XmlField ITEM_DISCOUNT = ITEM.field("prod/vDesc", "desconto do item");
     private static final XmlField ITEM_IN_TOTAL = ITEM.field("prod/indTot", "indicador de soma no total");
     private static final XmlField ITEM_ORDER = ITEM.field("prod/xPed", "número do pedido");
     private static final XmlField ITEM_ORDER_LINE = ITEM.field("prod/nItemPed", "item do pedido");
@@ -96,7 +97,7 @@ class NfeParser implements DocumentParser {
 
     @Override
     public String version() {
-        return "nfe-1";
+        return "nfe-2";
     }
 
     @Override
@@ -204,12 +205,14 @@ class NfeParser implements DocumentParser {
             BigDecimal quantity = f.required(ITEM_QUANTITY, Values::quantity);
             BigDecimal unitPrice = f.required(ITEM_UNIT_PRICE, Values::unitPrice);
             BigDecimal amount = f.required(ITEM_AMOUNT, Values::money);
+            BigDecimal discount = f.optional(ITEM_DISCOUNT, Values::money);
             String inTotal = f.required(ITEM_IN_TOTAL, Values.matching("[01]"));
             String order = f.optional(ITEM_ORDER, Values.orderNumber(15));
             Integer orderLine = f.optional(ITEM_ORDER_LINE, Values.integer(0, 999_999));
             if (f.complete()) {
                 items.add(new InvoiceContent.Item(number, code, gtin, description, ncm, cfop, unit, quantity,
-                        unitPrice, amount, inTotal.equals("1") && !f.has(ITEM_SERVICE_TAX), order, orderLine));
+                        unitPrice, amount, inTotal.equals("1") && !f.has(ITEM_SERVICE_TAX), order, orderLine,
+                        discount == null ? BigDecimal.ZERO : discount));
             }
         }
         return items;

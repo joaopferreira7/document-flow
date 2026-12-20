@@ -207,6 +207,32 @@ class TenantIsolationIT extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    @Test
+    void anotherOrganizationsFindingsRulesAndRunsAreInvisible() throws Exception {
+        Session owner = register("Conferência A");
+        Session other = register("Conferência B");
+        // a nota cita um pedido que a organização não tem
+        uploadAndProcess(other, nfeXml());
+        String finding = firstIdIn(other, "/api/v1/findings");
+
+        mvc.perform(as(owner, get("/api/v1/findings/" + finding))).andExpect(status().isNotFound());
+        for (String action : new String[] {"acknowledge", "dismiss"}) {
+            mvc.perform(as(owner, json(post("/api/v1/findings/" + finding + "/" + action),
+                            "{\"version\": 0, \"comment\": \"não é meu\"}")))
+                    .andExpect(status().isNotFound());
+        }
+        for (String url : new String[] {"/api/v1/findings", "/api/v1/reconciliation-runs"}) {
+            mvc.perform(as(owner, get(url))).andExpect(jsonPath("$.totalElements").value(0));
+        }
+        mvc.perform(as(other, get("/api/v1/findings/" + finding)))
+                .andExpect(jsonPath("$.finding.status").value("OPEN"));
+
+        mvc.perform(as(other, json(put("/api/v1/rules/ORDER_REFERENCE_NOT_FOUND"), "{\"enabled\": false}")))
+                .andExpect(status().isOk());
+        mvc.perform(as(owner, get("/api/v1/rules")))
+                .andExpect(jsonPath("$[?(@.code == 'ORDER_REFERENCE_NOT_FOUND')].enabled").value(true));
+    }
+
     private String csv(Session session, byte[] file, String type) throws Exception {
         return JsonPath.read(upload(session, "dados.csv", file, type).andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString(), "$.id");

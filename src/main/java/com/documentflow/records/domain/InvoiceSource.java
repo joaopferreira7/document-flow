@@ -39,6 +39,10 @@ public class InvoiceSource extends TenantEntity {
         this.totalAmount = totalAmount;
     }
 
+    public UUID getInvoiceId() {
+        return invoiceId;
+    }
+
     public UUID getDocumentId() {
         return documentId;
     }

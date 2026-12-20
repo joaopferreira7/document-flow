@@ -21,6 +21,7 @@
 		<bouncycastle.version>1.87</bouncycastle.version>
 		<tika.version>4.3.0</tika.version>
 		<commons-csv.version>1.14.1</commons-csv.version>
+		<jacoco.version>0.8.16</jacoco.version>
 	</properties>
 
 	<dependencies>
@@ -198,7 +199,93 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- cobertura: unidade e integração gravam no mesmo target/jacoco.exec -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco.version}</version>
+				<executions>
+					<execution>
+						<id>agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>agent-integration</id>
+						<goals>
+							<goal>prepare-agent-integration</goal>
+						</goals>
+						<configuration>
+							<destFile>${project.build.directory}/jacoco.exec</destFile>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- RNF-12. Vale no verify completo; rodar uma só classe de integração (-Dit.test) não mede cobertura -->
+		<profile>
+			<id>coverage-check</id>
+			<activation>
+				<property>
+					<name>!it.test</name>
+				</property>
+			</activation>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.jacoco</groupId>
+						<artifactId>jacoco-maven-plugin</artifactId>
+						<version>${jacoco.version}</version>
+						<executions>
+							<execution>
+								<id>report</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>report</goal>
+								</goals>
+								<configuration>
+									<dataFile>${project.build.directory}/jacoco.exec</dataFile>
+								</configuration>
+							</execution>
+							<execution>
+								<id>check-core</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>check</goal>
+								</goals>
+								<configuration>
+									<dataFile>${project.build.directory}/jacoco.exec</dataFile>
+									<!-- parsers, regras e domínio -->
+									<includes>
+										<include>com/documentflow/ingestion/parser/**/*</include>
+										<include>com/documentflow/reconciliation/rules/**/*</include>
+										<include>com/documentflow/reconciliation/matching/**/*</include>
+										<include>com/documentflow/*/domain/**/*</include>
+										<include>com/documentflow/shared/taxid/**/*</include>
+									</includes>
+									<rules>
+										<rule>
+											<element>PACKAGE</element>
+											<limits>
+												<limit>
+													<counter>LINE</counter>
+													<value>COVEREDRATIO</value>
+													<minimum>0.80</minimum>
+												</limit>
+											</limits>
+										</rule>
+									</rules>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

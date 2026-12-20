@@ -69,6 +69,14 @@ class DatabaseRolesIT {
     }
 
     @Test
+    void findingHistoryIsInsertOnlyForTheApplication() {
+        assertThatThrownBy(() -> appConnection.update("UPDATE finding_event SET comment = 'x'"))
+                .rootCause().hasMessageContaining("permission denied for table finding_event");
+        assertThatThrownBy(() -> appConnection.update("DELETE FROM finding_event"))
+                .rootCause().hasMessageContaining("permission denied for table finding_event");
+    }
+
+    @Test
     void migrationsRanAsTheSchemaOwner() {
         try (var migrator = DriverManager.getConnection(postgres.getJdbcUrl(), MIGRATOR_USER, MIGRATOR_PASSWORD);
              var statement = migrator.createStatement();

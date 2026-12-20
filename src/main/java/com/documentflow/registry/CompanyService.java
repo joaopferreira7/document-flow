@@ -7,6 +7,7 @@ import com.documentflow.shared.error.ApiException;
 import com.documentflow.shared.taxid.Cnpj;
 import com.documentflow.shared.tenant.TenantContext;
 import com.documentflow.shared.web.PageResponse;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,6 +51,12 @@ public class CompanyService {
     @Transactional(readOnly = true)
     public CompanyView get(UUID id) {
         return CompanyView.of(find(id));
+    }
+
+    /** Todas, para a conferência mostrar os CNPJs. São poucas por organização. */
+    @Transactional(readOnly = true)
+    public List<CompanyView> all() {
+        return companies.findAll().stream().map(CompanyView::of).toList();
     }
 
     /** Quem importa um documento procura por aqui a empresa a que ele pertence. */

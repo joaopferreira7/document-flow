@@ -95,7 +95,7 @@ erDiagram
 | `invoice` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `access_key varchar(44)`, `number`, `series`, `issued_at`, `products_amount`, `total_amount`, `order_reference?`, `authorization_protocol`, `status` (`ACTIVE`/`CANCELLED`) | `UNIQUE (organization_id, access_key)` |
 | `invoice_source` 🏢 | `invoice_id`, `document_id`, `content_differs`, `total_amount` | `UNIQUE (organization_id, invoice_id, document_id)` |
 | `invoice_cancellation` 🏢 | `access_key`, `document_id`, `cancelled_at`, `protocol` | `UNIQUE (organization_id, access_key)` |
-| `invoice_item` 🏢 | `invoice_id`, `line_number`, `supplier_code`, `gtin?`, `description`, `ncm`, `cfop`, `unit`, `quantity`, `unit_price`, `total_amount`, `in_products_total`, `order_reference?`, `order_line_reference?` | `UNIQUE (organization_id, invoice_id, line_number)` |
+| `invoice_item` 🏢 | `invoice_id`, `line_number`, `supplier_code`, `gtin?`, `description`, `ncm`, `cfop`, `unit`, `quantity`, `unit_price`, `total_amount`, `discount_amount?`, `in_products_total`, `order_reference?`, `order_line_reference?` | `UNIQUE (organization_id, invoice_id, line_number)` |
 | `invoice_installment` 🏢 | `invoice_id`, `seq`, `number?`, `due_date?`, `amount` | `UNIQUE (organization_id, invoice_id, seq)` |
 | `purchase_order` 🏢 | `company_id`, `business_partner_id`, `source_document_id`, `source_uploaded_at`, `order_number`, `issue_date`, `expected_delivery_date?`, `total_amount` | `UNIQUE (organization_id, company_id, order_number)` |
 | `purchase_order_item` 🏢 | `purchase_order_id`, `line_number`, `item_code`, `gtin?`, `description`, `unit`, `quantity`, `unit_price`, `total_amount` | `UNIQUE (organization_id, purchase_order_id, line_number)` |
@@ -103,11 +103,11 @@ erDiagram
 
 `invoice_cancellation` é separada de `invoice`, e sem FK para ela, porque o cancelamento pode chegar antes da nota.
 
-`invoice_item.in_products_total` é falso para brinde e serviço, que não somam em `products_amount`. A parcela é identificada pela posição no XML, porque a NF-e não obriga o número nem o vencimento.
+`invoice_item.in_products_total` é falso para brinde e serviço, que não somam em `products_amount`. `discount_amount` é o `vDesc` do item: zero quando a nota não tem desconto e nulo nas notas lidas antes da Fase 6, até o documento de origem ser reprocessado. A parcela é identificada pela posição no XML, porque a NF-e não obriga o número nem o vencimento.
 
 Pedidos e pagamentos, ao contrário da nota, são substituídos: **vale o arquivo enviado por último** (`source_uploaded_at`), em qualquer ordem de processamento. A linha do pedido mantém o id enquanto o número e o `item_code` forem os mesmos; se o produto da linha mudar, ela é outra linha e os vínculos da antiga caem. Um pedido que não vem no arquivo novo continua como está, e não há cancelamento de pedido no MVP. A troca de um conteúdo por outro é auditada (`PURCHASE_ORDER_REPLACED`, `PAYMENT_REPLACED`).
 
-A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica registrada em `invoice_source`, e a conferência (Fase 6) vai gerar a divergência. Os dados da nota são sempre os do `source_document_id`.
+A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica registrada em `invoice_source`, e a conferência gera `INVOICE_DUPLICATE_SUBMISSION`. Os dados da nota são sempre os do `source_document_id`.
 
 ### 2.5 Conferência (`reconciliation`)
 
@@ -117,12 +117,16 @@ A segunda versão de uma mesma chave **não sobrescreve** a primeira: fica regis
 | `invoice_item_link` 🏢 | `invoice_id`, `invoice_item_id`, `purchase_order_id`, `purchase_order_item_id`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, invoice_item_id) WHERE NOT rejected` |
 | `payment_link` 🏢 | `payment_id`, `invoice_id`, `allocated_amount`, `match_method`, `rejected`, `decided_by?` | `UNIQUE (organization_id, payment_id, invoice_id)` |
 | `rule_setting` 🏢 | `rule_code`, `enabled`, `severity`, `parameters jsonb`, `version` | `UNIQUE (organization_id, rule_code)` |
-| `reconciliation_run` 🏢 | `company_id`, `trigger`, `document_id?`, `started_at`, `finished_at`, `settings_snapshot jsonb`, `opened_count`, `resolved_count` | |
+| `reconciliation_run` 🏢 | `trigger`, `status`, `requested_by?`, `requested_at`, `finished_at?`, `settings_snapshot jsonb?`, `opened_count`, `reopened_count`, `resolved_count` | `UNIQUE (organization_id) WHERE status = 'PENDING'` |
 | `finding` 🏢 | `company_id?`, `rule_code`, `severity`, `status`, `fingerprint`, `values_hash`, `invoice_id?`, `purchase_order_id?`, `payment_id?`, `document_id?`, `expected_value`, `actual_value`, `details jsonb`, `first_run_id`, `last_run_id`, `resolved_at?`, `version` | `UNIQUE (organization_id, fingerprint)` |
-| `finding_event` 🏢 | `finding_id`, `action`, `actor_user_id?`, `comment`, `occurred_at` | |
+| `finding_event` 🏢 | `finding_id`, `seq`, `action`, `actor_user_id?`, `comment?`, `occurred_at` | somente inserção |
 
 - `match_method`: `ORDER_REFERENCE`, `GTIN`, `SUPPLIER_CODE`, `ACCESS_KEY`, `INVOICE_NUMBER`, `MANUAL`.
 - `finding.status`: `OPEN`, `ACKNOWLEDGED`, `DISMISSED`, `RESOLVED`.
+- `finding_event.action`: `OPENED`, `UPDATED`, `REOPENED`, `RESOLVED`, `ACKNOWLEDGED`, `DISMISSED`; `seq` dá a ordem, e `actor_user_id` é nulo quando foi a conferência.
+- `reconciliation_run.trigger`: `IMPORT`, `CHANGE`, `ON_DEMAND`, `SCHEDULED`; `status`: `PENDING`, `SUCCEEDED`, `FAILED`. A execução é da organização inteira, por isso não tem empresa nem documento.
+- `rule_setting` só tem as regras que a organização mudou; as outras valem pelo padrão do catálogo. Gravações ao mesmo tempo são serializadas e vale a última.
+- `finding.last_run_id` é a última execução que mudou a divergência, não a última que a encontrou.
 - `invoice_order_link` aceita `ORDER_REFERENCE` e `MANUAL`; `invoice_item_link`, `ORDER_REFERENCE`, `GTIN`, `SUPPLIER_CODE` e `MANUAL`; `payment_link`, `ACCESS_KEY`, `INVOICE_NUMBER` e `MANUAL`.
 - Um vínculo rejeitado permanece na tabela para o automático não recriá-lo.
 - O vínculo de item cai junto (`ON DELETE CASCADE`) se o item do pedido deixa de existir.

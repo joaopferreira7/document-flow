@@ -141,13 +141,31 @@ public abstract class ApiIntegrationTest {
 
     /** Executa agora o job de importação pendente do documento, sem passar pela fila, e o de vinculação. */
     protected void process(String documentId) {
-        worker.execute(pendingJobs(documentId, "INGESTION").getFirst());
+        ingest(documentId);
         relink(documentId);
     }
 
-    /** Executa os jobs de vinculação que a importação do documento deixou pendentes. */
+    /** Só a importação: os registros ficam gravados, ainda sem os vínculos. */
+    protected void ingest(String documentId) {
+        worker.execute(pendingJobs(documentId, "INGESTION").getFirst());
+    }
+
+    /** Executa os jobs de vinculação que a importação do documento deixou pendentes, e a conferência. */
     protected void relink(String documentId) {
         pendingJobs(documentId, "RECONCILIATION").forEach(worker::execute);
+        runConference("(SELECT organization_id FROM document WHERE id = :id)", UUID.fromString(documentId));
+    }
+
+    /** Executa a conferência que a organização está esperando. */
+    protected void confer(Session session) {
+        runConference(":id", UUID.fromString(session.organizationId()));
+    }
+
+    private void runConference(String organization, UUID id) {
+        jdbc.sql("SELECT id FROM processing_job WHERE job_type = 'RECONCILIATION' AND document_id IS NULL"
+                        + " AND status = 'PENDING' AND organization_id = " + organization + " ORDER BY created_at")
+                .param("id", id).query(UUID.class).list()
+                .forEach(worker::execute);
     }
 
     private List<UUID> pendingJobs(String documentId, String type) {
