@@ -68,7 +68,7 @@
 - [x] Decidir se a comparação de preço considera o desconto do item (`vDesc`): considera, e a leitura da NF-e passou a extraí-lo
 - [x] Cobertura mínima do RNF-12 exigida no CI, com JaCoCo
 
-**Pronto quando:** o cenário sintético com divergências plantadas é detectado por completo, sem falsos positivos. **Este é o primeiro momento em que o produto entrega valor de ponta a ponta.** Passou localmente em 20/12/2026, em Java 25 (573 testes, nas duas ordens): `ReconciliationIT` planta pelo menos uma divergência de cada uma das 17 regras no meio de registros corretos e compara o resultado inteiro, sem sobra nem falta. O CI em Java 21 só confirma depois do push.
+**Pronto quando:** o cenário sintético com divergências plantadas é detectado por completo, sem falsos positivos. **Este é o primeiro momento em que o produto entrega valor de ponta a ponta.** Passou localmente em 20/12/2026, em Java 25 (573 testes, nas duas ordens): `ReconciliationIT` planta pelo menos uma divergência de cada uma das 17 regras no meio de registros corretos e compara o resultado inteiro, sem sobra nem falta. Confirmado no GitHub Actions, em Java 21.
 
 ## Fase 7 — Relatórios e DANFE (fecha o MVP)
 
