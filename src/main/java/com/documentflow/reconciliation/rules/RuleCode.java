@@ -1,5 +1,7 @@
 package com.documentflow.reconciliation.rules;
 
+import org.springframework.modulith.NamedInterface;
+
 import static com.documentflow.reconciliation.rules.Parameter.AMOUNT;
 import static com.documentflow.reconciliation.rules.Parameter.GRACE_DAYS;
 import static com.documentflow.reconciliation.rules.Parameter.PERCENT;
@@ -14,6 +16,7 @@ import java.util.List;
  * O catálogo de regras (docs/REQUIREMENTS.md, seção 1.4), com a gravidade padrão e o que cada regra
  * aceita configurar.
  */
+@NamedInterface("model")
 public enum RuleCode {
     SUPPLIER_TAX_ID_MISMATCH(CRITICAL),
     COMPANY_MISMATCH(HIGH),
@@ -31,7 +34,8 @@ public enum RuleCode {
     ORDER_NOT_INVOICED(LOW, GRACE_DAYS),
     INSTALLMENT_UNPAID(MEDIUM, GRACE_DAYS),
     PAYMENT_WITHOUT_INVOICE(HIGH),
-    CANCELLED_INVOICE_PAID(CRITICAL);
+    CANCELLED_INVOICE_PAID(CRITICAL),
+    DANFE_WITHOUT_XML(LOW, GRACE_DAYS);
 
     private final Severity defaultSeverity;
     private final List<Parameter> parameters;

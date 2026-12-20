@@ -114,6 +114,16 @@ public class InvoiceRecords {
         return invoice.map(Invoice::getCompanyId);
     }
 
+    /**
+     * A empresa da nota desta chave, se o XML já chegou. Toma a trava da chave: quem grava o XML e quem
+     * grava o DANFE ao mesmo tempo não podem deixar de se ver.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<UUID> companyOf(AccessKey accessKey) {
+        lock(TenantContext.current(), accessKey);
+        return invoices.findByAccessKey(accessKey.value()).map(Invoice::getCompanyId);
+    }
+
     /** Vale até o fim da transação. Duas chaves com o mesmo hash só esperariam uma pela outra. */
     private void lock(UUID organizationId, AccessKey accessKey) {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")

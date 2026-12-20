@@ -21,6 +21,7 @@
 		<bouncycastle.version>1.87</bouncycastle.version>
 		<tika.version>4.3.0</tika.version>
 		<commons-csv.version>1.14.1</commons-csv.version>
+		<pdfbox.version>3.0.8</pdfbox.version>
 		<jacoco.version>0.8.16</jacoco.version>
 	</properties>
 
@@ -54,6 +55,12 @@
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-csv</artifactId>
 			<version>${commons-csv.version}</version>
+		</dependency>
+		<!-- texto do DANFE, para a chave de acesso (Apache 2.0; o iText é AGPL) -->
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>${pdfbox.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

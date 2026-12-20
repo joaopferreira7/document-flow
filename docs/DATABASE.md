@@ -76,7 +76,8 @@ erDiagram
 
 - `document.type`: `NFE`, `NFE_CANCELLATION`, `PURCHASE_ORDER_CSV`, `PAYMENT_CSV`, `DANFE_PDF`.
 - `document.status`: `QUEUED`, `PROCESSING`, `PROCESSED`, `REJECTED`, `FAILED`.
-- `document.type` é definido no recebimento; `company_id`, `related_access_key` e `extractor_version` ficam nulos até o conteúdo ser lido. Num cancelamento que chega antes da nota, a empresa só é preenchida quando a nota aparece.
+- `document.type` é definido no recebimento; `company_id`, `related_access_key` e `extractor_version` ficam nulos até o conteúdo ser lido. Num cancelamento ou num DANFE que chega antes da nota, a empresa só é preenchida quando a nota aparece.
+- O DANFE se liga à nota pela chave: `related_access_key` do PDF é a chave lida no texto dele. A conferência considera os PDFs que têm chave, mesmo que estejam na fila para nova leitura.
 - `document_issue` guarda só os problemas do último processamento; o começo de um novo os apaga. Todos impedem a importação, por isso não há gravidade.
 - `document_status_history` é somente inserção: o usuário da aplicação não tem `UPDATE` nem `DELETE`.
 - O filtro de listagem por período usa o dia no horário de Brasília.
@@ -157,7 +158,7 @@ No CSV de pagamentos, cada linha refere uma nota e tem sua própria `external_re
 
 ## 4. Índices iniciais
 
-Além das constraints: `(organization_id, status, created_at)` em `document`; `(organization_id, issued_at DESC, id DESC)` e `(organization_id, company_id, business_partner_id, issued_at)` em `invoice`; `(organization_id, business_partner_id, series, number)` em `invoice`; `(organization_id, business_partner_id, payment_date, amount)` em `payment`; `(organization_id, status, severity)` em `finding`; e um índice para cada FK. Demais índices, só a partir de medição com `EXPLAIN`.
+Além das constraints: `(organization_id, status, created_at)` e `(organization_id, related_access_key)`, este só onde há chave, em `document`; `(organization_id, issued_at DESC, id DESC)` e `(organization_id, company_id, business_partner_id, issued_at)` em `invoice`; `(organization_id, business_partner_id, series, number)` em `invoice`; `(organization_id, business_partner_id, payment_date, amount)` em `payment`; `(organization_id, status, severity)` em `finding`; e um índice para cada FK. Demais índices, só a partir de medição com `EXPLAIN`.
 
 O primeiro índice de `invoice` veio de medição. Com 120 mil notas no banco, 100 mil delas na organização, a primeira página da listagem lia a tabela inteira (15 ms) e passou a ler 4 blocos (menos de 0,1 ms). É o tempo da consulta no banco, numa máquina de desenvolvimento, e não o da API.
 
