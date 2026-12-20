@@ -8,7 +8,58 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**Fase 6, motor de conferência.** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o sistema vincula a nota ao pedido e o pagamento à nota; e 17 regras apontam o que não bate, com o valor esperado e o encontrado. Do PDF o sistema só confere que o arquivo está íntegro, e os relatórios são a próxima fase. O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md).
+**MVP completo (Fases 0 a 7).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. A próxima fase é o endurecimento, antes de qualquer dado real: o plano está em [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Demonstração
+
+Com o Docker rodando, um comando sobe o banco, a fila e a aplicação:
+
+```bash
+docker compose --profile full up --build
+```
+
+Em outro terminal (no Windows, o Git Bash), o script cadastra uma organização, envia os arquivos de [samples/](samples), confere e mostra o resultado:
+
+```bash
+bash samples/demo.sh
+```
+
+Os dados são inventados e trazem problemas de propósito:
+
+| Plantado nos arquivos | O sistema aponta |
+|---|---|
+| O pedido tem o parafuso a R$ 0,30; a nota cobra R$ 0,35 | `UNIT_PRICE_MISMATCH`, `ORDER_TOTAL_EXCEEDED` |
+| Duas transferências iguais, no mesmo dia, para a mesma nota | `PAYMENT_DUPLICATE` |
+| Somados, os pagamentos passam do valor da nota | `PAYMENT_AMOUNT_MISMATCH` |
+| Um pagamento de uma nota que não existe | `PAYMENT_WITHOUT_INVOICE` |
+| Um pedido com a entrega vencida e sem nota | `ORDER_NOT_INVOICED` |
+| Um DANFE sem o XML (nota 1043) | `DANFE_WITHOUT_XML`, na conferência do dia seguinte |
+
+O script termina com o resumo por gravidade, regra, fornecedor e mês e grava `samples/divergencias.csv`.
+
+## Arquitetura
+
+Monólito modular em Spring Boot. O envio só guarda o arquivo; ler e conferir ficam para um worker, com o banco como fonte da verdade e a fila levando apenas o id do trabalho.
+
+```mermaid
+flowchart LR
+    U[Cliente da API] -->|REST + JWT| API
+    API -->|arquivo| FS[(Disco)]
+    API -->|documento e job| DB[(PostgreSQL)]
+    DB --> R[Relay] -->|id do job| Q[RabbitMQ] --> W[Worker]
+    W -->|lê| FS
+    W -->|registros, vínculos e divergências| DB
+    DB --> REL[Resumo e CSV]
+```
+
+| Módulo | Faz |
+|---|---|
+| `iam`, `registry` | Usuários, organizações, empresas, fornecedores e de-para de itens |
+| `document`, `ingestion`, `processing` | Upload, leitura de XML, CSV e PDF, fila e tentativas |
+| `records`, `reconciliation` | Notas, pedidos, pagamentos, vínculos, regras e divergências |
+| `reporting` | Resumo e exportação |
+
+Um módulo só usa a raiz do pacote do outro, e um teste falha se isso for quebrado. As decisões e as alternativas recusadas estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 O que já existe:
 
@@ -27,6 +78,8 @@ O que já existe:
 - Cobertura mínima de 80% das linhas de parsers, regras e domínio exigida no build, com JaCoCo
 - Histórico de estados do documento, listagem com filtros e paginação
 - Fila com o banco como fonte da verdade: nada se perde com o broker fora do ar, e um resultado atrasado de um worker que perdeu o job é descartado. Há testes que derrubam o RabbitMQ e travam um worker de propósito
+- Do DANFE em PDF sai só a chave de acesso, com limite de 50 páginas e de tempo de leitura; PDF protegido, digitalizado, sem chave ou com chaves de várias notas é rejeitado com o motivo. A nota cujo XML não chega vira divergência
+- Resumo das divergências e exportação em CSV para planilha, protegida contra injeção de fórmula: nome de fornecedor ou referência que comece com `=` não é executado
 - Monólito modular com os pacotes de cada módulo e um teste que falha se um módulo usar o interior de outro (Spring Modulith)
 - PostgreSQL 18 com Flyway e **dois usuários**: o Flyway altera a estrutura; a aplicação só lê e escreve dados. Um teste prova que a aplicação não consegue criar tabela
 - Erros em ProblemDetail (RFC 9457), com `X-Correlation-Id` em toda resposta e nos logs
@@ -78,6 +131,11 @@ curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \
 curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \
   -F type=PAYMENT_CSV -F file=@src/test/resources/fixtures/csv/pagamentos.csv
 
+# o DANFE dessa nota: a chave lida no PDF liga os dois arquivos
+curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" -F file=@samples/danfe.pdf
+curl "localhost:8080/api/v1/documents?accessKey=35260912345678000195550010000010421202609103" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
 # os vínculos que o sistema fez: nota e pedido, item a item, e os pagamentos
 curl localhost:8080/api/v1/links/invoice-orders -H "Authorization: Bearer $ACCESS_TOKEN"
 curl localhost:8080/api/v1/links/invoice-items -H "Authorization: Bearer $ACCESS_TOKEN"
@@ -91,6 +149,10 @@ curl "localhost:8080/api/v1/findings?status=OPEN" -H "Authorization: Bearer $ACC
 # pedido, com a entrega vencida, fica sem nota (ORDER_NOT_INVOICED)
 curl localhost:8080/api/v1/documents -H "Authorization: Bearer $ACCESS_TOKEN" \
   -F file=@src/test/resources/fixtures/nfe/cancelamento.xml
+
+# resumo e planilha das pendentes; aceitam status, severity, ruleCode, companyId, supplierId, from e to
+curl localhost:8080/api/v1/reports/summary -H "Authorization: Bearer $ACCESS_TOKEN"
+curl "localhost:8080/api/v1/reports/findings.csv?severity=CRITICAL" -H "Authorization: Bearer $ACCESS_TOKEN" -o divergencias.csv
 
 # tratar uma divergência: a versão é a que veio na consulta
 curl -X POST localhost:8080/api/v1/findings/$FINDING_ID/dismiss -H "Authorization: Bearer $ACCESS_TOKEN" \

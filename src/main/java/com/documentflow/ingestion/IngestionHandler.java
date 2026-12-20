@@ -1,5 +1,6 @@
 package com.documentflow.ingestion;
 
+import com.documentflow.document.DanfeLookup;
 import com.documentflow.document.DocumentIssue;
 import com.documentflow.document.DocumentProcessing;
 import com.documentflow.document.DocumentProcessing.Extraction;
@@ -18,6 +19,7 @@ import com.documentflow.records.RecordsImported;
 import com.documentflow.registry.CompanyService;
 import com.documentflow.registry.CompanyView;
 import com.documentflow.registry.SupplierService;
+import com.documentflow.shared.taxid.AccessKey;
 import com.documentflow.shared.taxid.Cnpj;
 import com.documentflow.shared.taxid.TaxId;
 import com.documentflow.shared.tenant.TenantContext;
@@ -43,12 +45,13 @@ import org.springframework.stereotype.Component;
 
 /**
  * Importa um documento: confere que o arquivo guardado é o que foi enviado, lê o conteúdo e grava os
- * registros. O PDF ainda não tem parser: para ele, {@code PROCESSED} quer dizer só "arquivo íntegro".
+ * registros. Do PDF só sai a chave de acesso, que liga o DANFE à nota.
  */
 @Component
 class IngestionHandler implements JobHandler {
 
     private final DocumentProcessing documents;
+    private final DanfeLookup danfes;
     private final CompanyService companies;
     private final SupplierService suppliers;
     private final InvoiceRecords invoices;
@@ -57,10 +60,12 @@ class IngestionHandler implements JobHandler {
     private final ApplicationEventPublisher events;
     private final Map<DocumentType, DocumentParser> parsers;
 
-    IngestionHandler(DocumentProcessing documents, CompanyService companies, SupplierService suppliers,
+    IngestionHandler(DocumentProcessing documents, DanfeLookup danfes, CompanyService companies,
+            SupplierService suppliers,
             InvoiceRecords invoices, PurchaseOrderRecords purchaseOrders, PaymentRecords payments,
             ApplicationEventPublisher events, List<DocumentParser> parsers) {
         this.documents = documents;
+        this.danfes = danfes;
         this.companies = companies;
         this.suppliers = suppliers;
         this.invoices = invoices;
@@ -86,15 +91,13 @@ class IngestionHandler implements JobHandler {
         DocumentProcessing.StoredFile file = documents.describe(documentId);
         byte[] content = read(file);
         DocumentParser parser = parsers.get(file.type());
-        if (parser == null) {
-            return () -> documents.processed(documentId);
-        }
         return switch (parser.parse(new ByteArrayInputStream(content))) {
             case ParseResult.Rejected rejected -> throw new InvalidDocument(rejected.issues());
             case ParseResult.Invoice invoice -> saveInvoice(documentId, invoice, parser.version());
             case ParseResult.Cancellation cancellation -> saveCancellation(documentId, cancellation, parser.version());
             case ParseResult.PurchaseOrders orders -> savePurchaseOrders(documentId, file, orders, parser.version());
             case ParseResult.Payments payments -> savePayments(documentId, file, payments, parser.version());
+            case ParseResult.Danfe danfe -> saveDanfe(documentId, danfe, parser.version());
         };
     }
 
@@ -120,7 +123,19 @@ class IngestionHandler implements JobHandler {
             UUID supplierId = suppliers.ensure(invoice.issuer(), invoice.issuerName(), invoice.content().issuedAt());
             invoices.record(documentId, companyId, supplierId, invoice.content())
                     .ifPresent(cancellationId -> documents.assignCompany(cancellationId, companyId));
-            documents.processed(documentId, new Extraction(companyId, invoice.content().accessKey(), version));
+            AccessKey accessKey = invoice.content().accessKey();
+            documents.processed(documentId, new Extraction(companyId, accessKey, version));
+            // o DANFE que chegou antes ganha a empresa: a da nota gravada, que é a do primeiro arquivo
+            invoices.companyOf(accessKey).ifPresent(owner -> danfes.documentsOf(accessKey)
+                    .forEach(danfe -> documents.assignCompany(danfe, owner)));
+            imported(documentId);
+        };
+    }
+
+    private Runnable saveDanfe(UUID documentId, ParseResult.Danfe danfe, String version) {
+        return () -> {
+            UUID companyId = invoices.companyOf(danfe.accessKey()).orElse(null);
+            documents.processed(documentId, new Extraction(companyId, danfe.accessKey(), version));
             imported(documentId);
         };
     }

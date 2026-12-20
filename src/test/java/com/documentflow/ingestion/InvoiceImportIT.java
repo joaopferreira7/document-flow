@@ -195,18 +195,6 @@ class InvoiceImportIT extends ApiIntegrationTest {
     }
 
     @Test
-    void aFileWithoutAParserIsOnlyCheckedForIntegrity() throws Exception {
-        String body = upload(owner, "nota.pdf", "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.UTF_8), null)
-                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
-        String documentId = JsonPath.read(body, "$.id");
-
-        process(documentId);
-
-        document(documentId).andExpect(jsonPath("$.status").value("PROCESSED"))
-                .andExpect(jsonPath("$.relatedAccessKey").value(nullValue()));
-    }
-
-    @Test
     void theFirstVersionOfAnInvoiceWinsAndTheOthersAreCompared() throws Exception {
         NfeXml nfe = new NfeXml();
         String first = uploadAndProcess(owner, nfe.bytes());

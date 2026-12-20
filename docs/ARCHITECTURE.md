@@ -133,7 +133,7 @@ document-flow/
     │   │   ├── records/
     │   │   ├── processing/        (job, relay, consumidor, recuperação)
     │   │   ├── ingestion/
-    │   │   │   └── parser/        (nfe, csv; danfe na Fase 7)
+    │   │   │   └── parser/        (nfe, csv, pdf)
     │   │   ├── reconciliation/
     │   │   │   ├── matching/
     │   │   │   └── rules/
@@ -225,6 +225,14 @@ sequenceDiagram
 - **Fornecedores nascem na importação,** por CNPJ ou CPF. Vale o nome da nota emitida mais recentemente, seja qual for a ordem em que elas são importadas.
 - **Quando um parser mudar,** `document.extractor_version` diz quais documentos foram lidos pela versão antiga. Reprocesse primeiro o documento de origem e depois os reenvios, porque a comparação é com o que está gravado. As NF-e processadas antes da Fase 4 estão nesse caso: continuam `PROCESSED`, sem nota, até um OWNER ou ADMIN reprocessá-las.
 
+### Leitura do DANFE
+
+- **Só a chave de acesso.** O documento fiscal é o XML; o DANFE é a impressão dele. Do texto do PDF sai a chave de 44 posições, corrida ou em grupos de 4, conferida pelo dígito verificador, pelo mês e pelo modelo 55.
+- **Sem adivinhação.** PDF sem texto (digitalizado), sem chave ou com chaves de mais de uma nota é `REJECTED` com o motivo. Uma nota que cite a chave de outra no rodapé cai no último caso, e o DANFE dela não é lido.
+- **Ligação com a nota** pela chave, em qualquer ordem de chegada: o documento do PDF ganha a chave e, quando o XML existe, a empresa. A gravação dos dois passa pela mesma trava por chave de acesso, para que não deixem de se ver ao mesmo tempo. `GET /documents?accessKey=` traz os arquivos de uma nota.
+- **Limites:** 50 páginas e 20 s de leitura (`documentflow.ingestion.pdf-timeout`). O prazo é conferido dentro da leitura, a cada página e a cada operador, porque o PDFBox ignora a interrupção da thread; para um travamento antes disso, quem chamou desiste de esperar, e o número de leituras presas é limitado. Tudo o que o conteúdo causa vira `REJECTED`, sem novas tentativas.
+- Os PDFs processados antes da Fase 7 estão sem chave, até um OWNER ou ADMIN reprocessá-los.
+
 ### Estados do documento
 
 ```mermaid
@@ -294,7 +302,7 @@ Cada mudança de situação fica em `finding_event`, que a aplicação só conse
 - **Tempos:** relay a cada 2 s; reaviso após 5 min sem posse; job preso após 5 min. Todos configuráveis em `documentflow.processing.*`.
 - **Filas:** `documentflow.jobs` e `documentflow.jobs.dead`, duráveis e do tipo *quorum*. O aviso só conta como entregue com *publisher confirm*.
 - **Métricas:** `documentflow.jobs{status}` e `documentflow.jobs.oldest.pending.age`, no Micrometer (ainda não expostas por HTTP).
-- **Importação:** relê o arquivo, confere tamanho e SHA-256 e chama o parser do tipo. PDF ainda não tem parser: para ele, `PROCESSED` significa só "arquivo íntegro". Os CSV processados antes da Fase 5 estão nesse caso até um OWNER ou ADMIN reprocessá-los.
+- **Importação:** relê o arquivo, confere tamanho e SHA-256 e chama o parser do tipo. Os CSV processados antes da Fase 5 e os PDF de antes da Fase 7 foram só conferidos como íntegros, até um OWNER ou ADMIN reprocessá-los.
 - **Vinculação:** quem grava registros publica `RecordsImported`, e `reconciliation` cria o job na mesma transação. A falha dele não muda a situação do documento; reprocessá-lo vincula de novo.
 - **Conferência:** o mesmo tipo de job, sem documento. O `JobWorker` aceita um handler por tipo, e o de `reconciliation` faz as duas coisas.
 - **Limpeza:** a cada hora, apaga arquivos sem documento e temporários de envio com mais de 1 h.
@@ -336,13 +344,13 @@ RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-au
 |---|---|
 | Tipo falsificado | Lista de permissão + detecção pelo conteúdo; a extensão precisa concordar e o `Content-Type` do cliente é ignorado |
 | XXE e *billion laughs* | DTD e entidades externas **desabilitadas**; `DOCTYPE` rejeitado. O envio e o parser usam a mesma configuração (`SecureXml`) |
-| Esgotamento de recursos | XML até 2 MB, com no máximo 990 itens e 120 parcelas (os limites do leiaute); CSV até 10 MB e 10 mil linhas; PDF até 10 MB e 50 páginas; tempo limite de parsing |
+| Esgotamento de recursos | XML até 2 MB, com no máximo 990 itens e 120 parcelas (os limites do leiaute); CSV até 10 MB e 10 mil linhas; PDF até 10 MB, 50 páginas e 20 s de leitura |
 | *Path traversal* | Chave de armazenamento gerada; nome original é só metadado, e nome com barra, caractere de controle ou marca de direção é recusado |
 | Execução ou XSS no download | Arquivos fora da raiz web; `Content-Disposition: attachment`; `nosniff` |
-| **Injeção de fórmula em CSV exportado** | Neutralizar células iniciadas por `=`, `+`, `-`, `@`, tab ou quebra de linha (texto, não números) |
+| **Injeção de fórmula em CSV exportado** | Apóstrofo antes de células iniciadas por `=`, `+`, `-`, `@` (também na forma de largura total), tab ou quebra de linha, menos números; todas as células entre aspas |
 | Malware | ClamAV no pós-MVP, antes de aceitar usuários externos |
 
-O limite de páginas e o tempo limite de parsing do PDF entram na fase que lê o PDF; no recebimento só há tamanho e tipo. Um CSV é aceito em qualquer codificação, desde que não tenha byte nulo ou de controle.
+O limite de páginas e o tempo limite do PDF valem na leitura; no recebimento só há tamanho e tipo. **Falta, para a Fase 8:** um PDF pequeno pode descomprimir em muitas vezes o seu tamanho (*decompression bomb*). Se a memória estourar, o documento é rejeitado, mas o processo sente até lá; um teto de memória pede leitura em processo separado ou conferência prévia dos fluxos comprimidos. Um CSV é aceito em qualquer codificação, desde que não tenha byte nulo ou de controle.
 
 A assinatura digital do XML **não é verificada** no MVP: o sistema não atesta autenticidade fiscal.
 
@@ -369,6 +377,8 @@ Base `/api/v1`, paginação em todas as listagens, erros em `ProblemDetail`, `X-
 | Vínculos | `GET/POST /links/invoice-orders` · `/links/invoice-items` · `/links/payments` · `DELETE .../{id}` |
 | Conferência | `GET /findings` · `GET/PATCH /findings/{id}` · `GET/PUT /rules` · `POST /reconciliations` |
 | Relatórios | `GET /reports/summary` · `/reports/findings.csv` |
+
+**Relatórios.** O resumo conta as divergências por gravidade, regra, fornecedor e mês; o CSV as exporta com as mesmas condições e fica na auditoria. Sem `status`, só as pendentes (`OPEN` e `ACKNOWLEDGED`). `from` e `to` são o dia, em São Paulo, em que a divergência foi aberta; também filtram `companyId`, `supplierId`, `severity` e `ruleCode`. O fornecedor é o da nota, senão o do pedido, senão o do pagamento; o DANFE sem XML não tem. O `reporting` lê pelas classes da raiz dos outros módulos e não guarda nada.
 
 ## 11. Estratégia de testes
 

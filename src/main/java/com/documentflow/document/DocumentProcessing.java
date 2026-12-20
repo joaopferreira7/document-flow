@@ -71,12 +71,6 @@ public class DocumentProcessing {
         issues.deleteByDocumentId(documentId);
     }
 
-    /** Para os tipos que ainda não são lidos (PDF): o arquivo está íntegro e nada foi extraído. */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void processed(UUID documentId) {
-        move(documentId, DocumentStatus.PROCESSED, null);
-    }
-
     @Transactional(propagation = Propagation.MANDATORY)
     public void processed(UUID documentId, Extraction extraction) {
         AccessKey accessKey = extraction.accessKey();

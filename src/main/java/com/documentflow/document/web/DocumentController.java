@@ -56,10 +56,12 @@ class DocumentController {
             @RequestParam(required = false) DocumentStatus status,
             @RequestParam(required = false) DocumentType type,
             @RequestParam(required = false) UUID companyId,
+            @RequestParam(required = false) String accessKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @PageableDefault(size = 20) Pageable pageable) {
-        return documents.list(new DocumentService.Filter(status, type, companyId, new Period(from, to)), pageable);
+        return documents.list(new DocumentService.Filter(status, type, companyId, accessKey,
+                new Period(from, to)), pageable);
     }
 
     @GetMapping("/{id}")

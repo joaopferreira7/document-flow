@@ -36,6 +36,15 @@ final class World {
     private final List<ReconciliationContext.ItemLink> itemLinks = new ArrayList<>();
     private final List<ReconciliationContext.PaymentLink> paymentLinks = new ArrayList<>();
 
+    private final List<ReconciliationContext.Danfe> danfes = new ArrayList<>();
+
+    /** Um DANFE recebido tantos dias antes de hoje; devolve o id do documento. */
+    UUID danfe(String accessKey, int daysAgo) {
+        UUID documentId = UUID.randomUUID();
+        danfes.add(new ReconciliationContext.Danfe(documentId, accessKey, TODAY.minusDays(daysAgo)));
+        return documentId;
+    }
+
     static BigDecimal dec(String value) {
         return new BigDecimal(value);
     }
@@ -218,7 +227,7 @@ final class World {
                 itemLinks, paymentLinks,
                 Map.of(supplier, "12345678000195", supplierBranch, "12345678000276", otherSupplier,
                         "99999999000191"),
-                Map.of(company, "11222333000181", otherCompany, "11222333000262"));
+                Map.of(company, "11222333000181", otherCompany, "11222333000262"), danfes);
     }
 
     List<FindingCandidate> find(RuleCode code) {

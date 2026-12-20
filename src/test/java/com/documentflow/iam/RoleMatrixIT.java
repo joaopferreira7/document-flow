@@ -174,7 +174,9 @@ class RoleMatrixIT extends ApiIntegrationTest {
                 new Endpoint("GET /rules", ALL),
                 new Endpoint("PUT /rules/{code}", MANAGERS),
                 new Endpoint("GET /reconciliation-runs", ALL),
-                new Endpoint("POST /reconciliation-runs", OPERATORS));
+                new Endpoint("POST /reconciliation-runs", OPERATORS),
+                new Endpoint("GET /reports/summary", ALL),
+                new Endpoint("GET /reports/findings.csv", ALL));
         return endpoints.stream().flatMap(e -> ALL.stream().sorted()
                 .map(role -> Arguments.of(e.name(), role, e.allowed().contains(role))));
     }
@@ -257,6 +259,8 @@ class RoleMatrixIT extends ApiIntegrationTest {
             case "PUT /rules/{code}" -> json(put("/api/v1/rules/PAYMENT_DUPLICATE"), "{\"enabled\": true}");
             case "GET /reconciliation-runs" -> get("/api/v1/reconciliation-runs");
             case "POST /reconciliation-runs" -> post("/api/v1/reconciliation-runs");
+            case "GET /reports/summary" -> get("/api/v1/reports/summary");
+            case "GET /reports/findings.csv" -> get("/api/v1/reports/findings.csv");
             default -> throw new IllegalArgumentException(endpoint);
         };
     }

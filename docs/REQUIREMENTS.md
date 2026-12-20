@@ -53,7 +53,7 @@ Prioridade: **M** = obrigatório no MVP · **S** = desejável no MVP · **P** = 
 | RF-021 | Processar XML de cancelamento, mesmo que chegue antes da nota | M |
 | RF-022 | Importar pedidos e pagamentos por CSV em modelo documentado | M |
 | RF-023 | Rejeitar o CSV inteiro se houver linha inválida, listando **todos** os erros com linha e campo | M |
-| RF-024 | Extrair a chave de acesso de DANFE em PDF com texto | S |
+| RF-024 | Extrair a chave de acesso de DANFE em PDF com texto e ligar o PDF à nota | S |
 | RF-025 | Normalizar CNPJ (inclusive alfanumérico), datas, números, unidades e textos | M |
 | RF-026 | Rejeitar documento com informação obrigatória ausente, informando quais | M |
 
@@ -93,7 +93,7 @@ Prioridade: **M** = obrigatório no MVP · **S** = desejável no MVP · **P** = 
 | `DANFE_WITHOUT_XML` | PDF cuja chave não tem XML enviado, após o prazo de tolerância | LOW | Documento ausente |
 | `CANCELLED_INVOICE_PAID` | Nota cancelada com pagamento vinculado | CRITICAL | Risco fiscal (acréscimo proposto) |
 
-Notas canceladas e versões divergentes reenviadas **não entram** nos acumulados de quantidade e valor. Nota cancelada só é examinada por `CANCELLED_INVOICE_PAID`. `DANFE_WITHOUT_XML` chega na Fase 7, com a leitura do PDF.
+Notas canceladas e versões divergentes reenviadas **não entram** nos acumulados de quantidade e valor. Nota cancelada só é examinada por `CANCELLED_INVOICE_PAID`. `DANFE_WITHOUT_XML` considera o dia em que o PDF foi enviado e começa a valer no dia seguinte, mais os `graceDays`; é uma divergência por chave, e o XML cancelado também conta como enviado.
 
 #### Como as regras comparam
 
@@ -104,7 +104,7 @@ Notas canceladas e versões divergentes reenviadas **não entram** nos acumulado
 | `UNIT_PRICE_MISMATCH`, `ORDER_TOTAL_EXCEEDED` | `percent`, `amount` |
 | `PAYMENT_AMOUNT_MISMATCH` | `amount`, `graceDays` |
 | `QUANTITY_EXCEEDED` | `percent` |
-| `ORDER_NOT_INVOICED`, `INSTALLMENT_UNPAID` | `graceDays` |
+| `ORDER_NOT_INVOICED`, `INSTALLMENT_UNPAID`, `DANFE_WITHOUT_XML` | `graceDays` |
 
 - **Gravidade configurada** vale para o caso principal; o caso mais leve (outra filial, reenvio igual, pago a menos) mantém a do catálogo.
 - **Preço** vale nos dois sentidos, acima e abaixo do pedido, e considera o desconto do item (`vDesc`): compara `(total - desconto) / quantidade`, aceitando um centavo de arredondamento por linha. Sem desconto, a linha que dá o mesmo dinheiro que o preço do pedido, ao centavo, não é divergência. Nota lida antes da Fase 6 é comparada sem desconto até o documento de origem ser reprocessado.

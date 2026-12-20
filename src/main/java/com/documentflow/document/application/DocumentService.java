@@ -72,7 +72,8 @@ public class DocumentService {
         this.tx = tx;
     }
 
-    public record Filter(DocumentStatus status, DocumentType type, UUID companyId, Period period) {
+    public record Filter(DocumentStatus status, DocumentType type, UUID companyId, String accessKey,
+            Period period) {
     }
 
     public record StatusChangeView(DocumentStatus fromStatus, DocumentStatus toStatus, String reason,
@@ -219,6 +220,9 @@ public class DocumentService {
             }
             if (f.companyId() != null) {
                 where.add(cb.equal(root.get("companyId"), f.companyId()));
+            }
+            if (f.accessKey() != null) {
+                where.add(cb.equal(root.get("relatedAccessKey"), f.accessKey()));
             }
             if (f.period().start() != null) {
                 where.add(cb.greaterThanOrEqualTo(root.get("createdAt"), f.period().start()));

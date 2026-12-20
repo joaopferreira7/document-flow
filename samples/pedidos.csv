@@ -1,0 +1,4 @@
+company_cnpj;order_number;supplier_cnpj;supplier_name;issue_date;expected_delivery_date;line_number;item_code;gtin;description;unit;quantity;unit_price
+12.ABC.345/01DE-35;PC-2026-0042;12.345.678/0001-95;Fornecedor Exemplo Ltda;01/09/2026;15/09/2026;1;MP-001;7890000000017;Parafuso sextavado M8 x 40 mm;UN;1000;0,30
+12.ABC.345/01DE-35;PC-2026-0042;12.345.678/0001-95;Fornecedor Exemplo Ltda;01/09/2026;15/09/2026;2;EPI-014;;Luva de proteção nitrílica tamanho G;UN;50;12,90
+12.ABC.345/01DE-35;PC-2026-0043;12.345.678/0001-95;Fornecedor Exemplo Ltda;01/09/2026;30/09/2026;1;MP-002;;Arruela lisa M8;UN;500;0,08

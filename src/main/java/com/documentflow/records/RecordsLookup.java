@@ -20,12 +20,15 @@ import com.documentflow.records.persistence.PurchaseOrderItemRepository;
 import com.documentflow.records.persistence.PurchaseOrderRepository;
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +63,18 @@ public class RecordsLookup {
     /** Os registros que um documento trouxe ou alterou. */
     public record Imported(Set<UUID> invoiceIds, Set<UUID> orderIds, Set<UUID> paymentIds) {
     }
+
+    /** Quem é o fornecedor de um registro e como ele é chamado numa planilha. */
+    public record Reference(UUID supplierId, String label) {
+    }
+
+    /** As referências de notas (número), pedidos (número) e pagamentos (referência externa). */
+    public record References(Map<UUID, Reference> invoices, Map<UUID, Reference> orders,
+            Map<UUID, Reference> payments) {
+    }
+
+    /** O PostgreSQL limita quantos parâmetros cabem numa consulta. */
+    private static final int BATCH = 1000;
 
     private final InvoiceRepository invoices;
     private final InvoiceItemRepository invoiceItems;
@@ -161,6 +176,29 @@ public class RecordsLookup {
                 .map(p -> new PaymentFacts(p.getId(), p.getCompanyId(), p.getSupplierId(), p.getAmount(),
                         p.getInvoiceAccessKey(), p.getInvoiceNumber()))
                 .toList();
+    }
+
+    /** Ids nulos e repetidos são ignorados. */
+    public References references(Collection<UUID> invoiceIds, Collection<UUID> orderIds,
+            Collection<UUID> paymentIds) {
+        return new References(
+                references(invoiceIds, invoices::findAllById, Invoice::getId,
+                        i -> new Reference(i.getSupplierId(), Integer.toString(i.getNumber()))),
+                references(orderIds, orders::findAllById, PurchaseOrder::getId,
+                        o -> new Reference(o.getSupplierId(), o.getOrderNumber())),
+                references(paymentIds, payments::findAllById, Payment::getId,
+                        p -> new Reference(p.getSupplierId(), p.getExternalReference())));
+    }
+
+    private static <T> Map<UUID, Reference> references(Collection<UUID> ids, Function<List<UUID>, List<T>> load,
+            Function<T, UUID> id, Function<T, Reference> reference) {
+        List<UUID> wanted = ids.stream().filter(Objects::nonNull).distinct().toList();
+        Map<UUID, Reference> found = new HashMap<>();
+        for (int from = 0; from < wanted.size(); from += BATCH) {
+            load.apply(wanted.subList(from, Math.min(from + BATCH, wanted.size())))
+                    .forEach(t -> found.put(id.apply(t), reference.apply(t)));
+        }
+        return found;
     }
 
     /** Todos os registros da organização atual, para a conferência. */

@@ -280,7 +280,7 @@ class ReconciliationIT extends ApiIntegrationTest {
         uploadAndProcess(owner, invoice(107, "PC-107").bytes());
         mvc.perform(as(owner, get("/api/v1/rules")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(17)))
+                .andExpect(jsonPath("$", hasSize(18)))
                 .andExpect(jsonPath("$[?(@.code == 'UNIT_PRICE_MISMATCH')].parameters.percent").value(0));
 
         saveRule("UNIT_PRICE_MISMATCH", "{\"enabled\": true, \"parameters\": {\"percent\": 15}}")

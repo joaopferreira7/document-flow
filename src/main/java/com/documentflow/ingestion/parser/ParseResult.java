@@ -22,6 +22,10 @@ public sealed interface ParseResult {
     record Cancellation(AccessKey accessKey, Instant cancelledAt, String protocol) implements ParseResult {
     }
 
+    /** O PDF não traz os dados da nota, só a chave que a identifica. */
+    record Danfe(AccessKey accessKey) implements ParseResult {
+    }
+
     record PurchaseOrders(List<CsvOrder> orders) implements ParseResult {
     }
 

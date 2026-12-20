@@ -30,6 +30,10 @@ public final class ReconciliationContext {
     public record PaymentLink(UUID paymentId, UUID invoiceId, BigDecimal allocatedAmount) {
     }
 
+    /** Um DANFE em PDF recebido, com a chave que foi lida nele. */
+    public record Danfe(UUID documentId, String accessKey, LocalDate receivedOn) {
+    }
+
     /** Um item de pedido e o pedido dele. */
     record OrderLine(Order order, OrderItem item) {
     }
@@ -38,6 +42,7 @@ public final class ReconciliationContext {
     private final List<Invoice> invoices;
     private final List<Order> orders;
     private final List<Payment> payments;
+    private final List<Danfe> danfes;
     private final Map<UUID, Invoice> invoicesById;
     private final Map<UUID, Order> ordersById;
     private final Map<UUID, Payment> paymentsById;
@@ -51,8 +56,11 @@ public final class ReconciliationContext {
 
     public ReconciliationContext(LocalDate today, RecordsSnapshot records, List<OrderLink> orderLinks,
             List<ItemLink> itemLinks, List<PaymentLink> paymentLinks, Map<UUID, String> supplierTaxIds,
-            Map<UUID, String> companyTaxIds) {
+            Map<UUID, String> companyTaxIds, List<Danfe> danfes) {
         this.today = today;
+        this.danfes = danfes.stream()
+                .sorted(Comparator.comparing(Danfe::receivedOn).thenComparing(Danfe::documentId))
+                .toList();
         // ordem fixa: a mesma entrada dá sempre as mesmas divergências, com os mesmos representantes
         this.invoices = records.invoices().stream()
                 .sorted(Comparator.comparing(Invoice::issuedAt).thenComparing(Invoice::id))
@@ -117,6 +125,11 @@ public final class ReconciliationContext {
 
     List<Payment> payments() {
         return payments;
+    }
+
+    /** Do mais antigo para o mais novo. */
+    List<Danfe> danfes() {
+        return danfes;
     }
 
     Invoice invoice(UUID id) {

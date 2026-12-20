@@ -35,7 +35,8 @@ final class InvoiceRules {
                 simple(RuleCode.INVOICE_NUMBER_REUSED, InvoiceRules::numberReused),
                 simple(RuleCode.ORDER_REFERENCE_NOT_FOUND, InvoiceRules::orderReferenceNotFound),
                 simple(RuleCode.INVOICE_WITHOUT_ORDER, InvoiceRules::withoutOrder),
-                rule(RuleCode.ORDER_NOT_INVOICED, InvoiceRules::orderNotInvoiced));
+                rule(RuleCode.ORDER_NOT_INVOICED, InvoiceRules::orderNotInvoiced),
+                rule(RuleCode.DANFE_WITHOUT_XML, InvoiceRules::danfeWithoutXml));
     }
 
     private static void supplierMismatch(ReconciliationContext context, AbstractRule.Findings found) {
@@ -144,6 +145,25 @@ final class InvoiceRules {
                     && missingOrders(context, existing, invoice).isEmpty()) {
                 found.add().keys(invoice.id()).about(invoice).values("pedido vinculado", "nenhum");
             }
+        }
+    }
+
+    /** O dia em que o PDF chegou é o prazo para o XML; os dias de folga o adiam. */
+    private static void danfeWithoutXml(ReconciliationContext context, RuleSettings settings,
+            AbstractRule.Findings found) {
+        // nota cancelada também conta: o XML dela chegou
+        Set<String> received = context.invoices().stream().map(Invoice::accessKey).collect(Collectors.toSet());
+        long grace = settings.get(Parameter.GRACE_DAYS).longValue();
+        Set<String> seen = new HashSet<>();
+        for (ReconciliationContext.Danfe danfe : context.danfes()) {
+            // os PDFs vêm do mais antigo para o mais novo: a divergência é uma por chave, sobre o primeiro
+            if (received.contains(danfe.accessKey()) || !seen.add(danfe.accessKey())
+                    || !danfe.receivedOn().plusDays(grace).isBefore(context.today())) {
+                continue;
+            }
+            found.add().keys(danfe.accessKey()).document(danfe.documentId())
+                    .detail("accessKey", danfe.accessKey())
+                    .values("XML da nota", "só o DANFE");
         }
     }
 

@@ -1,5 +1,6 @@
 package com.documentflow.reconciliation.application;
 
+import com.documentflow.document.DanfeLookup;
 import com.documentflow.processing.JobQueue;
 import com.documentflow.processing.JobType;
 import com.documentflow.reconciliation.domain.Finding;
@@ -66,6 +67,7 @@ class ConferenceRunner {
     private final PaymentLinkRepository paymentLinks;
     private final RuleSettingService ruleSettings;
     private final RecordsLookup records;
+    private final DanfeLookup danfes;
     private final SupplierService suppliers;
     private final CompanyService companies;
     private final JobQueue queue;
@@ -75,7 +77,7 @@ class ConferenceRunner {
     ConferenceRunner(Linker linker, ReconciliationRunRepository runs, FindingRepository findings,
             FindingEventRepository events, InvoiceOrderLinkRepository orderLinks,
             InvoiceItemLinkRepository itemLinks, PaymentLinkRepository paymentLinks,
-            RuleSettingService ruleSettings, RecordsLookup records, SupplierService suppliers,
+            RuleSettingService ruleSettings, RecordsLookup records, DanfeLookup danfes, SupplierService suppliers,
             CompanyService companies, JobQueue queue, Clock clock) {
         this.queue = queue;
         this.linker = linker;
@@ -87,6 +89,7 @@ class ConferenceRunner {
         this.paymentLinks = paymentLinks;
         this.ruleSettings = ruleSettings;
         this.records = records;
+        this.danfes = danfes;
         this.suppliers = suppliers;
         this.companies = companies;
         this.clock = clock;
@@ -152,7 +155,11 @@ class ConferenceRunner {
                         .map(l -> new ReconciliationContext.PaymentLink(l.getPaymentId(), l.getInvoiceId(),
                                 l.getAllocatedAmount()))
                         .toList(),
-                supplierTaxIds, companyTaxIds);
+                supplierTaxIds, companyTaxIds,
+                danfes.all().stream()
+                        .map(d -> new ReconciliationContext.Danfe(d.documentId(), d.accessKey(),
+                                LocalDate.ofInstant(d.uploadedAt(), BRAZIL)))
+                        .toList());
     }
 
     /** Em lotes: o PostgreSQL limita quantos parâmetros cabem numa consulta. */
