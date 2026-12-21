@@ -119,7 +119,7 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 - [x] Perfil só de leitura sem botões que alteram dados; uso no celular
 - [x] Testes das telas e build no CI
 - [x] Versão das telas que funciona sem servidor, com respostas gravadas da API
-- [ ] Publicar essa versão na Vercel
+- [x] Publicar essa versão na Vercel: <https://document-flow-three.vercel.app>
 
 **Pronto quando:** um visitante abre a demonstração pelo navegador, sem instalar nada.
 
@@ -127,7 +127,7 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Fica para depois:** troca de organização, cadastro, membros e convites, vínculos manuais e configuração das regras continuam só na API. O painel junta pedido, nota e pagamento no navegador, com várias consultas pequenas e só para os dez casos mais graves; se o volume crescer, isso vira um endpoint.
 
-**Demonstração sem servidor (decidido em 21/12/2026):** só as telas vão para a Vercel, com o que a API respondeu aos arquivos de `samples/`. A página avisa que não tem servidor. O visitante só consulta e baixa planilhas; enviar arquivos e conferir de novo continuam só na versão local. Os 43 testes das telas passam, e o build foi conferido no navegador com os cabeçalhos do `vercel.json`: nenhuma chamada à rede para a API.
+**Demonstração sem servidor (decidido em 21/12/2026):** só as telas vão para a Vercel, com o que a API respondeu aos arquivos de `samples/`. A página avisa que não tem servidor. O visitante só consulta e baixa planilhas; enviar arquivos e conferir de novo continuam só na versão local. Os 43 testes das telas passam, e o build foi conferido no navegador com os cabeçalhos do `vercel.json`: nenhuma chamada à rede para a API. No ar desde 21/12/2026, a partir do commit `ecea17d`, com o GitHub Actions verde; conferida no endereço público sem login.
 
 **Se a API for para um servidor:** o navegador precisa ver as telas e `/api` no mesmo endereço (um proxy ou uma regra de encaminhamento). Atrás de outro proxy, como o da Vercel, conferir se o limite de login por IP ainda enxerga o endereço do visitante e se arquivos de 10 MB passam.
 
