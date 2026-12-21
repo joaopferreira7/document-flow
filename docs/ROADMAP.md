@@ -107,6 +107,8 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Backup, exclusão e deploy (20/12/2026):** ensaiados nesta máquina com `compose.prod.yaml`, HTTPS e antivírus de verdade: backup, restauração sobre volumes apagados, exclusão de uma organização e limpeza da demonstração.
 
+**Suíte e CI:** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 317 de integração). Confirmado no GitHub Actions (Java 21), com a varredura da imagem, no commit `13a2596`.
+
 **Falta para fechar a fase:** publicar num servidor com um domínio (precisa de uma conta sua; o passo a passo está em [OPERATIONS](OPERATIONS.md)). A demonstração tem uma conta só de leitura com dados de exemplo, recriados a cada limpeza (`scripts/reset-demo.sh`); o cadastro fica fechado. A senha do visitante ainda precisa ser divulgada no README e na página, quando houver domínio. Antes de dados reais, ainda: prazo de guarda fiscal confirmado com um contador, aviso de privacidade, encarregado e disco cifrado.
 
 ## Pós-MVP (priorizar com usuários reais)
