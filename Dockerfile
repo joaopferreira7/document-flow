@@ -1,5 +1,5 @@
 # Estágio 1: build com JDK 21
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -10,7 +10,7 @@ RUN ./mvnw -B -q package -DskipTests \
  && java -Djarmode=tools -jar target/document-flow-*.jar extract --layers --launcher --destination extracted
 
 # Estágio 2: execução com JRE 21, usuário sem privilégios, camadas separadas para cache
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 # correções do sistema que saíram depois da imagem base; o pebble vem nela, não é usado e acumula falhas
 RUN apt-get update -qq && apt-get upgrade -y -qq && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
  && useradd --system --uid 10001 --home-dir /app app \
