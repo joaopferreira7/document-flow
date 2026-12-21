@@ -8,7 +8,7 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**MVP completo (Fases 0 a 7).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. O endurecimento (Fase 8) está em andamento, com o Row-Level Security pronto; o que falta antes de qualquer dado real está em [docs/ROADMAP.md](docs/ROADMAP.md).
+**MVP completo (Fases 0 a 7) e endurecimento quase fechado (Fase 8).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. Há Row-Level Security, antivírus, teste de carga, backup com restauração e a configuração de produção com HTTPS. Falta publicar num servidor; não há tela própria, só a API. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Demonstração
 
@@ -179,3 +179,4 @@ Sem chaves JWT no `.env`, o compose gera um par na memória a cada início (os t
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Decisões e alternativas, módulos, fluxo, segurança, testes |
 | [DATABASE](docs/DATABASE.md) | Modelo de dados e regras de integridade |
 | [ROADMAP](docs/ROADMAP.md) | Fases e critérios de pronto |
+| [OPERATIONS](docs/OPERATIONS.md) | Publicar, backup, restauração, retenção e exclusão |

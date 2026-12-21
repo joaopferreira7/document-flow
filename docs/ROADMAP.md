@@ -86,14 +86,28 @@
 Destino decidido em 20/12/2026: **demonstração pública de portfólio, só com dados inventados**. Cada item abaixo é uma parte separada, nesta ordem.
 
 - [x] Row-Level Security
-- [ ] ClamAV, revisão de segurança, varredura de dependências e imagem
-- [ ] Teste de carga contra os RNFs
-- [ ] Backup e restauração testados; retenção e LGPD
+- [x] ClamAV, revisão de segurança, varredura de dependências e imagem
+- [x] Teste de carga contra os RNFs
+- [x] Backup e restauração testados; retenção e LGPD
 - [ ] Deploy com TLS; Swagger desligado ou autenticado (hoje responde também no perfil `prod`)
 
 **Row-Level Security (20/12/2026):** migração V11. `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 310 de integração). A V11 foi aplicada sobre uma cópia do volume existente (versão 6 para 11, dados preservados) e a demo passou por cima, com a imagem em Java 21. Confirmado no GitHub Actions (Java 21) no commit `560444e`.
 
-A decidir com o dono do projeto antes das partes seguintes: se o Swagger fica público na demonstração; se o ClamAV cabe na hospedagem escolhida; e, com cadastro aberto, como lidar com quem enviar documento real (aviso, limpeza periódica ou cadastro fechado). A parte de segurança começa pelo teto de memória na leitura do PDF e pela varredura de dependências e imagem no CI, que não dependem dessas respostas.
+**Segurança (20/12/2026):** teto de memória na leitura do PDF, ClamAV, Trivy e Dependabot no CI. A imagem passou na varredura sem falha alta ou crítica com correção, depois de atualizar o sistema e retirar o `pebble` da imagem base. A revisão foi feita por quem escreveu o código (cabeçalhos, actuator, limite de tentativas atrás do proxy, Swagger, cadastro): não é uma auditoria independente.
+
+**Carga (20/12/2026),** com `scripts/load_test.py` num computador de desenvolvimento, e não no servidor de destino:
+
+| Requisito | Medido (p95) | Meta |
+|---|---|---|
+| RNF-04 envio de até 1 MB, 10 ao mesmo tempo | 100 a 215 ms | 500 ms |
+| RNF-05 nota processada, a 2 por segundo | 2,2 s (conferência: 6 s) | 30 s |
+| RNF-06 listagens com 100 mil notas | até 44 ms | 300 ms |
+
+Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a conferência completa levou 30 s, a aplicação chegou a 1,8 GB de memória e o resumo (`/reports/summary`, sem meta nos requisitos) a 2,9 s, porque soma tudo em memória. É o primeiro ponto a mexer se o volume crescer: num servidor de 4 GB a JVM usa por padrão no máximo cerca de 1 GB de heap, e esse volume não foi testado assim.
+
+**Backup, exclusão e deploy (20/12/2026):** ensaiados nesta máquina com `compose.prod.yaml`, HTTPS e antivírus de verdade: backup, restauração sobre volumes apagados, exclusão de uma organização e limpeza da demonstração.
+
+**Falta para fechar a fase:** publicar num servidor com um domínio (precisa de uma conta sua; o passo a passo está em [OPERATIONS](OPERATIONS.md)). A demonstração tem uma conta só de leitura com dados de exemplo, recriados a cada limpeza (`scripts/reset-demo.sh`); o cadastro fica fechado. A senha do visitante ainda precisa ser divulgada no README e na página, quando houver domínio. Antes de dados reais, ainda: prazo de guarda fiscal confirmado com um contador, aviso de privacidade, encarregado e disco cifrado.
 
 ## Pós-MVP (priorizar com usuários reais)
 

@@ -19,12 +19,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Base dos testes de API: aplicação inteira, Postgres e RabbitMQ reais (Testcontainers). */
@@ -45,10 +47,19 @@ public abstract class ApiIntegrationTest {
      */
     protected JdbcClient jdbc;
 
+    private DriverManagerDataSource administrator;
+
     @Autowired
     void connectAsAdministrator(PostgreSQLContainer postgres) {
-        jdbc = JdbcClient.create(new DriverManagerDataSource(
-                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+        administrator = new DriverManagerDataSource(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+        jdbc = JdbcClient.create(administrator);
+    }
+
+    /** Vários comandos do administrador numa conexão só; desfaz tudo se um falhar. */
+    protected void inOneTransaction(List<String> statements) {
+        TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(administrator));
+        tx.executeWithoutResult(status -> statements.forEach(statement -> jdbc.sql(statement).update()));
     }
     @Autowired
     protected JobWorker worker;

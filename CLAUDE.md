@@ -37,6 +37,7 @@ Leia só a seção necessária, não o documento inteiro.
 | Jobs, fila e tentativas | `docs/ARCHITECTURE.md`, seção 8 |
 | Segurança e isolamento entre organizações | `docs/ARCHITECTURE.md`, seção 9 |
 | Tabelas, normalização, modelos CSV | `docs/DATABASE.md` |
+| Deploy, backup, exclusão e retenção | `docs/OPERATIONS.md` |
 | Requisitos e matriz de perfis | `docs/REQUIREMENTS.md` |
 
 ## Regras que quebram o projeto se esquecidas

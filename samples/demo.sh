@@ -3,6 +3,7 @@
 # Antes: docker compose --profile full up --build
 # Uso:   bash samples/demo.sh            (ou BASE_URL=http://host:porta bash samples/demo.sh)
 # Só precisa de bash e curl. Cada execução cadastra uma organização nova.
+# DEMO_OWNER_EMAIL e DEMO_OWNER_PASSWORD escolhem a conta criada (padrão: uma nova, de exemplo).
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -17,10 +18,11 @@ get() { curl -sS --fail-with-body "$API$1" -H "Authorization: Bearer $TOKEN"; }
 curl -sS --fail "$BASE_URL/actuator/health" > /dev/null || fail "a aplicação não responde em $BASE_URL"
 
 echo "1. Cadastrando a organização e a empresa que compra"
-EMAIL="demo-$(date +%s)-$RANDOM@exemplo.com.br"
+EMAIL="${DEMO_OWNER_EMAIL:-demo-$(date +%s)-$RANDOM@exemplo.com.br}"
+PASSWORD="${DEMO_OWNER_PASSWORD:-uma-senha-de-demonstracao}"
 AUTH=$(curl -sS --fail-with-body -X POST "$API/auth/register" -H 'Content-Type: application/json' -d "{
   \"organizationName\": \"Comercial Exemplo\", \"fullName\": \"Ana Souza\",
-  \"email\": \"$EMAIL\", \"password\": \"uma-senha-de-demonstracao\",
+  \"email\": \"$EMAIL\", \"password\": \"$PASSWORD\",
   \"company\": {\"taxId\": \"12.ABC.345/01DE-35\", \"legalName\": \"Empresa Exemplo Ltda\"}}")
 TOKEN=$(echo "$AUTH" | field accessToken)
 [ -n "$TOKEN" ] || fail "o cadastro não devolveu o token"

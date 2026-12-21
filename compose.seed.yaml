@@ -1,0 +1,8 @@
+# Só durante a carga da demonstração (scripts/reset-demo.sh): cadastro aberto, com a aplicação
+# acessível apenas de dentro do servidor e o Caddy fora do ar.
+services:
+  app:
+    ports:
+      - "127.0.0.1:${SEED_PORT:-18080}:8080"
+    environment:
+      REGISTRATION_ENABLED: "true"

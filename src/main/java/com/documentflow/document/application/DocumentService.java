@@ -23,10 +23,12 @@ import jakarta.persistence.criteria.Predicate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,12 +56,13 @@ public class DocumentService {
     private final StatusRecorder statusRecorder;
     private final FileStorage storage;
     private final FileInspector inspector;
+    private final ClamAvScanner antivirus;
     private final AuditLog audit;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
     DocumentService(DocumentRepository documents, StatusChangeRepository history, RecordedIssueRepository issues,
-            StatusRecorder statusRecorder, FileStorage storage, FileInspector inspector, AuditLog audit,
+            StatusRecorder statusRecorder, FileStorage storage, FileInspector inspector, ClamAvScanner antivirus, AuditLog audit,
             ApplicationEventPublisher events, TransactionTemplate tx) {
         this.documents = documents;
         this.history = history;
@@ -67,6 +70,7 @@ public class DocumentService {
         this.statusRecorder = statusRecorder;
         this.storage = storage;
         this.inspector = inspector;
+        this.antivirus = antivirus;
         this.audit = audit;
         this.events = events;
         this.tx = tx;
@@ -96,6 +100,7 @@ public class DocumentService {
         try (InputStream content = file.getInputStream();
              StagedFile staged = storage.stage(content, FileInspector.MAX_BYTES)) {
             FileInspector.Inspection inspection = inspector.inspect(staged.path(), filename, csvKind);
+            refuseInfected(staged.path());
             refuseDuplicate(staged.sha256());
 
             String key = me.organizationId() + "/" + Ids.newId();
@@ -152,6 +157,23 @@ public class DocumentService {
         audit.record("DOCUMENT_REPROCESS_REQUESTED", "document", document.getId(), Map.of());
         events.publishEvent(new DocumentReprocessRequested(document.getOrganizationId(), document.getId()));
         return DocumentView.of(document);
+    }
+
+    /** Antes de guardar: o que o antivírus acusa, ou não conseguiu conferir, não entra. */
+    private void refuseInfected(Path file) {
+        Optional<String> found;
+        try {
+            found = antivirus.findSignature(file);
+        } catch (AntivirusUnavailableException e) {
+            log.error("Envio recusado: o antivírus não respondeu", e);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Não foi possível conferir o arquivo agora. Tente de novo em instantes.");
+        }
+        found.ifPresent(signature -> {
+            tx.executeWithoutResult(status -> audit.record("MALWARE_REJECTED", "document", null,
+                    Map.of("signature", signature)));
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "O arquivo foi recusado pelo antivírus.");
+        });
     }
 
     private void refuseDuplicate(String sha256) {

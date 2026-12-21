@@ -8,13 +8,20 @@ import com.documentflow.shared.taxid.AccessKey;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
@@ -31,6 +38,10 @@ import org.springframework.stereotype.Component;
 public class DanfePdfParser implements DocumentParser {
 
     static final int MAX_PAGES = 50;
+    /** Teto do que os fluxos comprimidos podem ocupar; um DANFE usa uma fração disto. */
+    static final long MAX_INFLATED_BYTES = 100L * 1024 * 1024;
+    /** Filtros que esconderiam o tamanho real da conta de {@link InflatedSize}. */
+    private static final Set<COSName> REFUSED_FILTERS = Set.of(COSName.LZW_DECODE, COSName.RUN_LENGTH_DECODE);
     /** Duas importações ao mesmo tempo, e folga para leituras que travaram e não soltaram a thread. */
     private static final int THREADS = 4;
 
@@ -48,7 +59,7 @@ public class DanfePdfParser implements DocumentParser {
 
     @Override
     public String version() {
-        return "danfe-1";
+        return "danfe-2";
     }
 
     @Override
@@ -74,12 +85,53 @@ public class DanfePdfParser implements DocumentParser {
 
     private ParseResult read(byte[] bytes, long started) throws IOException {
         checkDeadline(started);
+        // cifrado, o conteúdo não pode ser conferido antes de o PDFBox abrir o arquivo
+        if (new String(bytes, StandardCharsets.ISO_8859_1).contains("/Encrypt")) {
+            return protectedFile();
+        }
+        if (InflatedSize.exceeds(bytes, MAX_INFLATED_BYTES)) {
+            return rejected("PDF_TOO_LARGE", "O conteúdo do PDF, descomprimido, passa do limite de "
+                    + MAX_INFLATED_BYTES / (1024 * 1024) + " MB.");
+        }
         try (PDDocument pdf = Loader.loadPDF(bytes)) {
+            if (hasRefusedFilter(pdf)) {
+                return rejected("PDF_UNSUPPORTED_FILTER", "O PDF usa um tipo de compressão que não é aceito.");
+            }
             if (pdf.getNumberOfPages() > MAX_PAGES) {
                 return rejected("PDF_TOO_MANY_PAGES", "O PDF passa do limite de " + MAX_PAGES + " páginas.");
             }
             return accessKey(new DeadlineStripper(started).getText(pdf));
         }
+    }
+
+    private static boolean hasRefusedFilter(PDDocument pdf) throws IOException {
+        for (COSObjectKey key : pdf.getDocument().getXrefTable().keySet()) {
+            COSObject object = pdf.getDocument().getObjectFromPool(key);
+            if (object.getObject() instanceof COSStream stream && refused(stream.getFilters())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** LZW e RunLength sempre; Flate só quando é o primeiro filtro, o único que dá para conferir. */
+    private static boolean refused(COSBase filters) {
+        if (filters instanceof COSArray chain) {
+            for (int i = 0; i < chain.size(); i++) {
+                if (REFUSED_FILTERS.contains(chain.getObject(i))
+                        || i > 0 && COSName.FLATE_DECODE.equals(chain.getObject(i))
+                                && !COSName.FLATE_DECODE.equals(chain.getObject(i - 1))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return filters != null && REFUSED_FILTERS.contains(filters);
+    }
+
+    private static ParseResult protectedFile() {
+        return rejected("PDF_PROTECTED", "O PDF é protegido por senha ou tem restrições. Envie o arquivo sem a"
+                + " proteção.");
     }
 
     private static ParseResult accessKey(String text) {
@@ -106,8 +158,7 @@ public class DanfePdfParser implements DocumentParser {
     private static ParseResult failed(Throwable cause) {
         return switch (cause) {
             case DeadlineExceeded e -> tooSlow();
-            case InvalidPasswordException e -> rejected("PDF_PROTECTED",
-                    "O PDF é protegido por senha. Envie o arquivo sem a proteção.");
+            case InvalidPasswordException e -> protectedFile();
             // estouro de pilha e de memória vêm de estruturas aninhadas ou comprimidas demais
             case IOException e -> unreadable();
             case RuntimeException e -> unreadable();
