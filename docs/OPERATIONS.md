@@ -7,7 +7,7 @@ seções valem para a API num servidor: foram ensaiadas localmente e nunca publi
 
 ## 0. Demonstração na Vercel
 
-Na Vercel, importe o repositório e escolha `web` como *Root Directory*. O resto vem do `web/vercel.json`,
+No ar em <https://document-flow-three.vercel.app>. Para refazer do zero: na Vercel, importe o repositório e escolha `web` como *Root Directory*. O resto vem do `web/vercel.json`,
 e não há variável nem segredo para configurar. Cada push na `main` publica de novo.
 
 As respostas ficam em `web/src/demo/recorded.json`. Para gravar outra vez, por exemplo depois de mudar uma
