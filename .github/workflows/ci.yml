@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # falhas novas aparecem sem o código mudar
+  schedule:
+    - cron: '0 9 * * 1'
 
 jobs:
   verify:
@@ -17,3 +20,18 @@ jobs:
           cache: maven
       # testes de unidade, fronteiras entre módulos e integração com Testcontainers
       - run: chmod +x mvnw && ./mvnw -B verify
+
+  # dependências e sistema da imagem: falha se houver falha alta ou crítica com correção disponível
+  image-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build --pull -t documentflow:ci .
+      # fixado pelo commit: uma etiqueta pode ser movida
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: documentflow:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'

@@ -321,7 +321,7 @@ Cada mudança de situação fica em `finding_event`, que a aplicação só conse
 - Refresh token opaco de 7 dias, armazenado como hash, **rotacionado a cada uso**; reutilização de um token já trocado revoga toda a família. Token revogado por logout é só inválido.
 - Chaves RS256 em PEM, vindas do ambiente (`JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`). Sem elas a aplicação não sobe, a menos que `documentflow.security.jwt.allow-ephemeral-key` esteja ligado: aí gera um par na memória, que some a cada reinício. Isso vale no perfil local, nos testes e no `compose.yaml` de desenvolvimento; em produção fica desligado.
 - Senhas com Argon2id (`DelegatingPasswordEncoder`, permitindo migração futura).
-- Limite de tentativas por IP e por conta e bloqueio temporário (5 erros seguidos bloqueiam a conta por 15 min; 30 falhas por IP em 15 min geram 429). E-mail inexistente, senha errada e conta bloqueada recebem a mesma resposta, e o e-mail inexistente também passa por uma verificação Argon2 para o tempo de resposta não denunciar a diferença.
+- Limite de tentativas por IP e por conta e bloqueio temporário (5 erros seguidos bloqueiam a conta por 15 min, menos a de demonstração; 30 falhas por IP em 15 min geram 429). E-mail inexistente, senha errada e conta bloqueada recebem a mesma resposta, e o e-mail inexistente também passa por uma verificação Argon2 para o tempo de resposta não denunciar a diferença.
 - Mudança de perfil vale no próximo token; desativação revoga os refresh tokens. A janela de até 15 min é aceita e documentada, com uma exceção: quem altera membros e convites tem o vínculo e o perfil conferidos no banco a cada chamada, para que um token antigo não sirva para desfazer a própria desativação ou rebaixamento.
 - O limite por IP usa o endereço da conexão. Atrás de um proxy reverso, ligar `server.forward-headers-strategy` (e confiar só no proxy), senão todos os clientes viram um IP só.
 - No MVP os tokens vão no corpo da resposta; quando o front-end React chegar, o refresh token passa a cookie `HttpOnly`, `Secure`, `SameSite`, com proteção CSRF no endpoint de renovação.
@@ -349,18 +349,20 @@ RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-au
 | *Path traversal* | Chave de armazenamento gerada; nome original é só metadado, e nome com barra, caractere de controle ou marca de direção é recusado |
 | Execução ou XSS no download | Arquivos fora da raiz web; `Content-Disposition: attachment`; `nosniff` |
 | **Injeção de fórmula em CSV exportado** | Apóstrofo antes de células iniciadas por `=`, `+`, `-`, `@` (também na forma de largura total), tab ou quebra de linha, menos números; todas as células entre aspas |
-| Malware | ClamAV no pós-MVP, antes de aceitar usuários externos |
+| Malware | ClamAV pelo `INSTREAM`, antes de guardar o arquivo. Ligado em produção; sem resposta do antivírus o envio é recusado (503). O que ele acusa vai para a auditoria (`MALWARE_REJECTED`) |
 
-O limite de páginas e o tempo limite do PDF valem na leitura; no recebimento só há tamanho e tipo. **Falta, para a Fase 8:** um PDF pequeno pode descomprimir em muitas vezes o seu tamanho (*decompression bomb*). Se a memória estourar, o documento é rejeitado, mas o processo sente até lá; um teto de memória pede leitura em processo separado ou conferência prévia dos fluxos comprimidos. Um CSV é aceito em qualquer codificação, desde que não tenha byte nulo ou de controle.
+O limite de páginas e o tempo limite do PDF valem na leitura; no recebimento há tamanho, tipo e antivírus. Contra um PDF pequeno que se expande muito (*decompression bomb*), os fluxos comprimidos são descomprimidos e contados **antes** de o PDFBox abrir o arquivo, com teto de 100 MB e até quatro camadas de compressão; LZW, RunLength, Flate por baixo de outro filtro e arquivo cifrado são recusados, mesmo os que abririam sem senha. Limite conhecido: o fluxo de referências e os fluxos de objetos são lidos já na abertura, e um deles com LZW, RunLength ou Flate embrulhado em ASCII85 ou hexadecimal escapa da conta. Um CSV é aceito em qualquer codificação, desde que não tenha byte nulo ou de controle.
 
 A assinatura digital do XML **não é verificada** no MVP: o sistema não atesta autenticidade fiscal.
 
 ### 9.5 Geral e LGPD
 - Segredos por variáveis de ambiente; `.env` fora do Git; chaves JWT nunca no repositório.
-- Actuator expõe apenas `health` publicamente; Swagger desligado ou autenticado em produção.
+- Actuator expõe apenas `health` publicamente. No perfil `prod` a documentação da API só existe com `SWAGGER_ENABLED=true`, e o cadastro pode ser fechado (`REGISTRATION_ENABLED=false`).
+- A conta só de leitura da demonstração (`DEMO_VIEWER_EMAIL`, perfil `VIEWER`) tem senha pública e, por isso, não é bloqueada por senha errada; o limite por IP vale para ela como para as outras.
+- Na produção (`compose.prod.yaml`) só o Caddy tem porta aberta, com HTTPS automático; o IP de quem chamou, usado no limite de tentativas e na auditoria, vem dele. Passo a passo em [OPERATIONS](OPERATIONS.md).
 - CORS restrito; cabeçalhos de segurança; erros sem stack trace.
 - Logs sem senhas, tokens, conteúdo de documentos, CPF ou chave de acesso (a de um produtor rural contém o CPF dele). As mensagens de erro de um documento dizem qual campo está errado, e não o valor lido; a exceção é o CNPJ do destinatário que falta cadastrar.
-- Dependabot e varredura de vulnerabilidades no CI.
+- Dependabot, e o CI varre a imagem com Trivy a cada envio e toda semana: falha alta ou crítica com correção disponível quebra o build.
 - LGPD: CPF e nomes podem aparecer em documentos; definir retenção e exclusão por organização. O prazo de guarda fiscal (referência usual: 5 anos) deve ser confirmado com um contador antes de automatizar qualquer expurgo.
 - **Nunca** versionar documentos reais como massa de teste.
 
@@ -412,6 +414,7 @@ Base `/api/v1`, paginação em todas as listagens, erros em `ProblemDetail`, `X-
 
 - **Desenvolvimento:** infraestrutura no Docker (`docker compose up -d`) e aplicação pela IDE ou `./mvnw spring-boot:run`. O suporte a Docker Compose do Spring Boot ficou de fora: ele conectaria a aplicação com o usuário administrador do banco e esconderia a separação entre usuário de migração e de aplicação.
 - **Tudo em containers:** `docker compose --profile full up --build`.
+- **Produção:** `docker compose -f compose.prod.yaml up -d --build`, descrito em [OPERATIONS](OPERATIONS.md).
 - **Dockerfile** em múltiplos estágios (build com JDK, execução com JRE Temurin 21), *layered jar*, usuário sem privilégios.
 - **Profiles:** `local`, `test`, `prod`. Configuração sensível só por ambiente; `.env.example` versionado.
 - Testcontainers usa as mesmas versões de imagem do Compose.

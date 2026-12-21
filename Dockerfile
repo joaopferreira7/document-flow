@@ -11,7 +11,9 @@ RUN ./mvnw -B -q package -DskipTests \
 
 # Estágio 2: execução com JRE 21, usuário sem privilégios, camadas separadas para cache
 FROM eclipse-temurin:21-jre
-RUN useradd --system --uid 10001 --home-dir /app app \
+# correções do sistema que saíram depois da imagem base; o pebble vem nela, não é usado e acumula falhas
+RUN apt-get update -qq && apt-get upgrade -y -qq && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
+ && useradd --system --uid 10001 --home-dir /app app \
  && mkdir -p /var/lib/documentflow/files && chown app /var/lib/documentflow/files
 WORKDIR /app
 COPY --from=build /workspace/extracted/dependencies/ ./

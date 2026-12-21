@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -63,13 +64,18 @@ public class AuthService {
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final boolean registrationEnabled;
+    /** Conta de demonstração, de senha pública; vazio quando não há. */
+    private final String publicAccountEmail;
     /** Hash usado quando o e-mail não existe, para o tempo de resposta não denunciar a diferença. */
     private final String dummyHash;
 
     AuthService(AppUserRepository users, OrganizationRepository organizations, MembershipRepository memberships,
             RefreshTokenRepository refreshTokens, InvitationRepository invitations, CompanyService companies,
             TokenService tokens, PasswordEncoder passwords, LoginAttemptLimiter limiter, AuditLog audit,
-            TransactionTemplate tx, Clock clock) {
+            TransactionTemplate tx, Clock clock,
+            @Value("${documentflow.iam.registration-enabled:true}") boolean registrationEnabled,
+            @Value("${documentflow.iam.public-account-email:}") String publicAccountEmail) {
         this.users = users;
         this.organizations = organizations;
         this.memberships = memberships;
@@ -82,6 +88,8 @@ public class AuthService {
         this.audit = audit;
         this.tx = tx;
         this.clock = clock;
+        this.registrationEnabled = registrationEnabled;
+        this.publicAccountEmail = publicAccountEmail;
         this.dummyHash = passwords.encode("senha-que-ninguem-usa");
     }
 
@@ -94,6 +102,9 @@ public class AuthService {
 
     /** UC-01: organização, primeiro usuário (OWNER) e primeira empresa, numa transação só. */
     public AuthResult register(RegisterCommand c) {
+        if (!registrationEnabled) {
+            throw ApiException.forbidden("O cadastro está fechado neste ambiente.");
+        }
         Cnpj taxId = Cnpj.parse(c.taxId());
         String passwordHash = passwords.encode(c.password());
         return inSystemTransaction(() -> {
@@ -113,7 +124,8 @@ public class AuthService {
 
     /**
      * Login. E-mail inexistente, senha errada, conta bloqueada ou desativada: a mesma resposta 401.
-     * Depois de 5 erros seguidos a conta fica bloqueada por 15 minutos; o IP tem um limite próprio.
+     * Depois de 5 erros seguidos a conta fica bloqueada por 15 minutos (menos a de
+     * demonstração, de senha pública); o IP tem um limite próprio.
      */
     public AuthResult login(String email, String password, UUID organizationId, String ip) {
         limiter.check(ip);
@@ -133,7 +145,10 @@ public class AuthService {
                 return Attempt.fail(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
             }
             if (!passwordMatches) {
-                user.registerFailedLogin(now);
+                // com a senha pública o bloqueio não protege nada, só deixaria um visitante barrar os outros
+                if (!user.getEmail().equalsIgnoreCase(publicAccountEmail)) {
+                    user.registerFailedLogin(now);
+                }
                 audit.record(null, user.getId(), "LOGIN_FAILED", "app_user", user.getId(),
                         Map.of("reason", "wrong_password"));
                 return Attempt.fail(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);

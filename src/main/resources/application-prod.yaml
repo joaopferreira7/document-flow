@@ -4,6 +4,20 @@ logging:
     format:
       console: ecs
 
+# a documentação da API só aparece se pedida (o compose local pede)
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
 documentflow:
+  iam:
+    registration-enabled: ${REGISTRATION_ENABLED:true}
+    # conta só de leitura da demonstração: não é bloqueada por senha errada
+    public-account-email: ${DEMO_VIEWER_EMAIL:}
+  antivirus:
+    enabled: ${ANTIVIRUS_ENABLED:false}
+    host: ${ANTIVIRUS_HOST:clamav}
   storage:
     root: ${STORAGE_PATH:/var/lib/documentflow/files}

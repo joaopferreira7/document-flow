@@ -1,0 +1,99 @@
+# Produção: HTTPS pelo Caddy, só ele com porta aberta, senhas e chaves obrigatórias no .env.
+#   cp deploy/env.prod.example .env   (e preencha)
+#   docker compose -f compose.prod.yaml up -d --build
+# Passo a passo em docs/OPERATIONS.md.
+name: documentflow-prod
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: documentflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina no .env}
+      DB_MIGRATION_USER: documentflow_migrator
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?defina no .env}
+      DB_APP_USER: documentflow_app
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?defina no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d documentflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: documentflow
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina no .env}
+    volumes:
+      - queue:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # precisa de uns 2 GB de memória; baixa a base de assinaturas na primeira subida
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - clamav:/var/lib/clamav
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # o IP e o https de quem chamou vêm do Caddy
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      DB_URL: jdbc:postgresql://postgres:5432/documentflow
+      DB_MIGRATION_USER: documentflow_migrator
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?defina no .env}
+      DB_APP_USER: documentflow_app
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?defina no .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: documentflow
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?defina no .env}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?defina no .env}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?defina no .env}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      DEMO_VIEWER_EMAIL: ${DEMO_VIEWER_EMAIL:-}
+      ANTIVIRUS_ENABLED: "true"
+    volumes:
+      - files:/var/lib/documentflow/files
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?defina no .env (o domínio, ou localhost para testar)}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      - app
+
+volumes:
+  pgdata:
+  files:
+  queue:
+  clamav:
+  caddy:

@@ -1,0 +1,18 @@
+# Com um domínio, o Caddy pede e renova o certificado sozinho (portas 80 e 443 abertas).
+# Com SITE_ADDRESS=localhost ele usa uma autoridade própria, só para testar.
+{$SITE_ADDRESS} {
+	encode gzip
+	# a raiz leva à documentação da API (404 se SWAGGER_ENABLED=false)
+	redir / /swagger-ui.html
+	# um pouco acima do maior arquivo aceito
+	request_body {
+		max_size 12MB
+	}
+	# de fora, só a saúde; métricas e o resto do actuator ficam na rede interna
+	@actuator {
+		path /actuator/*
+		not path /actuator/health
+	}
+	respond @actuator 404
+	reverse_proxy app:8080
+}
