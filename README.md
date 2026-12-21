@@ -8,7 +8,7 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**MVP completo (Fases 0 a 7) e endurecimento quase fechado (Fase 8).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. Há Row-Level Security, antivírus, teste de carga, backup com restauração e a configuração de produção com HTTPS. Falta publicar num servidor; não há tela própria, só a API. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
+**MVP completo (Fases 0 a 7) e endurecimento quase fechado (Fase 8). Telas prontas para rodar localmente (Fase 9).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. Há Row-Level Security, antivírus, teste de carga, backup com restauração e a configuração de produção com HTTPS. As telas em React ([web/](web)) cobrem o painel, as divergências e os documentos. Falta publicar. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Demonstração
 
@@ -37,12 +37,25 @@ Os dados são inventados e trazem problemas de propósito:
 
 O script termina com o resumo por gravidade, regra, fornecedor e mês e grava `samples/divergencias.csv`.
 
+### Telas
+
+Com a aplicação no ar em `localhost:8080` e o Node 24 ou mais novo:
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+Abra `http://localhost:5173` e entre com o e-mail que o script mostrou e a senha padrão dele (`uma-senha-de-demonstracao`). O botão "Abrir a demonstração" só aparece com a conta de visitante configurada em `web/.env.local` (modelo em [web/.env.example](web/.env.example)).
+
 ## Arquitetura
 
 Monólito modular em Spring Boot. O envio só guarda o arquivo; ler e conferir ficam para um worker, com o banco como fonte da verdade e a fila levando apenas o id do trabalho.
 
 ```mermaid
 flowchart LR
+    T[Telas em React] -->|REST + JWT| API
     U[Cliente da API] -->|REST + JWT| API
     API -->|arquivo| FS[(Disco)]
     API -->|documento e job| DB[(PostgreSQL)]

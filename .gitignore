@@ -32,3 +32,9 @@ samples/divergencias.csv
 
 # backups locais e dados de produção
 backups/
+
+# front-end
+web/node_modules/
+web/dist/
+web/.env.local
+web/.env.*.local

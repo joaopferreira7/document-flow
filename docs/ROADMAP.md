@@ -111,11 +111,26 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Falta para fechar a fase:** publicar num servidor com um domínio (precisa de uma conta sua; o passo a passo está em [OPERATIONS](OPERATIONS.md)). A demonstração tem uma conta só de leitura com dados de exemplo, recriados a cada limpeza (`scripts/reset-demo.sh`); o cadastro fica fechado. A senha do visitante ainda precisa ser divulgada no README e na página, quando houver domínio. Antes de dados reais, ainda: prazo de guarda fiscal confirmado com um contador, aviso de privacidade, encarregado e disco cifrado.
 
+## Fase 9 — Telas
+
+- [x] Sessão do navegador em cookie `HttpOnly`
+- [x] Login, painel, divergências e documentos, em React e TypeScript (`web/`)
+- [x] Perfil só de leitura sem botões que alteram dados; uso no celular
+- [x] Testes das telas e build no CI
+- [ ] Publicar as telas junto com a API
+
+**Pronto quando:** um visitante abre a demonstração pelo navegador, sem instalar nada.
+
+**Resultado (21/12/2026):** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 324 de integração) e 35 testes das telas no Node 26. Conferido no navegador contra a aplicação de verdade, como dono e como visitante: entrar, sair, recarregar, token vencido, quatro janelas ao mesmo tempo, reconhecer, descartar, conferir, enviar arquivos e baixar as planilhas. Falta: rodar no GitHub Actions (Java 21 e Node 24), num celular de verdade e no Safari.
+
+**Fica para depois:** troca de organização, cadastro, membros e convites, vínculos manuais e configuração das regras continuam só na API. O painel junta pedido, nota e pagamento no navegador, com várias consultas pequenas e só para os dez casos mais graves; se o volume crescer, isso vira um endpoint.
+
+**Antes de publicar:** decidir onde a API roda. O navegador precisa ver as telas e `/api` no mesmo endereço (um proxy ou uma regra de encaminhamento). Atrás de outro proxy, como o da Vercel, conferir se o limite de login por IP ainda enxerga o endereço do visitante e se arquivos de 10 MB passam.
+
 ## Pós-MVP (priorizar com usuários reais)
 
 | Candidato | Gatilho |
 |---|---|
-| Front-end React + TypeScript | API estável; é o primeiro candidato |
 | Adaptador S3 | Deploy em nuvem ou segunda instância |
 | XLSX; mapeamento de colunas do CSV | Usuários não conseguem gerar o modelo |
 | NFS-e | Clientes compram serviços |

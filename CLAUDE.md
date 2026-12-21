@@ -1,6 +1,6 @@
 # DocumentFlow
 
-Back-end que confere NF-e, pedido de compra e pagamento. Java 21, Spring Boot 4.2, PostgreSQL 18, RabbitMQ 4. Monólito modular, construído em fases.
+Back-end que confere NF-e, pedido de compra e pagamento. Java 21, Spring Boot 4.2, PostgreSQL 18, RabbitMQ 4. Monólito modular, construído em fases. As telas ficam em `web/` (React, TypeScript, Vite).
 
 ## Comandos
 
@@ -18,6 +18,13 @@ Use estas formas: quando passa, a saída é vazia (no `verify`, só um aviso ino
 
 # uma classe de integração (o -Dtest deixa só uma classe de unidade rodando junto)
 ./mvnw -B -q verify -Dit.test=DocumentIT -Dtest=CnpjTest -Dmaven.test.redirectTestOutputToFile=true
+```
+
+Telas, dentro de `web/`:
+
+```bash
+npm run -s lint && npm test && npm run build   # o que o CI confere
+npm run dev                                    # localhost:5173, com a API em localhost:8080
 ```
 
 - Durante o trabalho, rode só a classe afetada. A suíte completa fica para o fim.
@@ -49,6 +56,8 @@ Leia só a seção necessária, não o documento inteiro.
 - **Jobs:** o banco é a fonte da verdade e a fila leva só o id. Não publique na fila fora do relay.
 - **XML:** leia sempre com `SecureXml`.
 - **Dados:** só documentos sintéticos nos testes. Nada de CPF, chave de acesso ou conteúdo de documento nos logs.
+
+- **Telas:** toda chamada passa por `web/src/api/client.ts`, com caminho relativo `/api/v1`. O refresh token nunca chega ao JavaScript. Regra nova na API precisa de texto em `web/src/findings/describe.ts`.
 
 ## Convenções
 
