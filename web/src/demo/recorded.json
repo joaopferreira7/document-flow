@@ -1,0 +1,788 @@
+{
+ "organization": {
+  "id": "01a29a8d-5f2c-7a3c-a2e4-38c8b7f076ca",
+  "name": "Comercial Exemplo",
+  "role": "VIEWER"
+ },
+ "findings": [
+  {
+   "id": "01a29a8d-7736-7434-ba33-2db7d5bb062d",
+   "ruleCode": "PAYMENT_WITHOUT_INVOICE",
+   "severity": "HIGH",
+   "status": "DISMISSED",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "invoiceId": null,
+   "purchaseOrderId": null,
+   "paymentId": "01a29a8d-67b3-705a-b434-b5f1684ba7dd",
+   "documentId": null,
+   "expectedValue": "nota vinculada",
+   "actualValue": "89.90",
+   "details": {
+    "reference": "PAG-2026-104",
+    "paymentDate": "2026-11-12"
+   },
+   "version": 1,
+   "createdAt": "2026-12-21T21:41:32.087618Z",
+   "updatedAt": "2026-12-21T21:41:36.586729Z",
+   "resolvedAt": null
+  },
+  {
+   "id": "01a29a8d-7736-7a46-a806-bc582d053011",
+   "ruleCode": "PAYMENT_AMOUNT_MISMATCH",
+   "severity": "CRITICAL",
+   "status": "OPEN",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "purchaseOrderId": null,
+   "paymentId": null,
+   "documentId": null,
+   "expectedValue": "1000.00",
+   "actualValue": "1500.00",
+   "details": {},
+   "version": 0,
+   "createdAt": "2026-12-21T21:41:32.087528Z",
+   "updatedAt": "2026-12-21T21:41:32.087528Z",
+   "resolvedAt": null
+  },
+  {
+   "id": "01a29a8d-7736-7a36-be73-7dc5a2af101a",
+   "ruleCode": "PAYMENT_DUPLICATE",
+   "severity": "CRITICAL",
+   "status": "OPEN",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "purchaseOrderId": null,
+   "paymentId": "01a29a8d-67b2-730b-93b1-ba75a1245057",
+   "documentId": null,
+   "expectedValue": "1",
+   "actualValue": "2",
+   "details": {
+    "amount": "500.00",
+    "references": "PAG-2026-102,PAG-2026-103",
+    "paymentDate": "2026-11-10"
+   },
+   "version": 0,
+   "createdAt": "2026-12-21T21:41:32.087446Z",
+   "updatedAt": "2026-12-21T21:41:32.087446Z",
+   "resolvedAt": null
+  },
+  {
+   "id": "01a29a8d-7736-700a-a22e-73070c45b528",
+   "ruleCode": "ORDER_TOTAL_EXCEEDED",
+   "severity": "HIGH",
+   "status": "OPEN",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "invoiceId": null,
+   "purchaseOrderId": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+   "paymentId": null,
+   "documentId": null,
+   "expectedValue": "945.00",
+   "actualValue": "995.00",
+   "details": {
+    "orderNumber": "PC-2026-0042"
+   },
+   "version": 0,
+   "createdAt": "2026-12-21T21:41:32.087362Z",
+   "updatedAt": "2026-12-21T21:41:32.087362Z",
+   "resolvedAt": null
+  },
+  {
+   "id": "01a29a8d-7736-737a-be7a-6612d00d366c",
+   "ruleCode": "UNIT_PRICE_MISMATCH",
+   "severity": "HIGH",
+   "status": "OPEN",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "purchaseOrderId": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+   "paymentId": null,
+   "documentId": null,
+   "expectedValue": "0.30",
+   "actualValue": "0.35",
+   "details": {
+    "orderLine": "1",
+    "invoiceLine": "1",
+    "orderNumber": "PC-2026-0042"
+   },
+   "version": 0,
+   "createdAt": "2026-12-21T21:41:32.087257Z",
+   "updatedAt": "2026-12-21T21:41:32.087257Z",
+   "resolvedAt": null
+  },
+  {
+   "id": "01a29a8d-7736-79b7-b1a2-8664b2e9c62d",
+   "ruleCode": "ORDER_NOT_INVOICED",
+   "severity": "LOW",
+   "status": "ACKNOWLEDGED",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "invoiceId": null,
+   "purchaseOrderId": "01a29a8d-675d-7e30-b242-7b26888e8dfc",
+   "paymentId": null,
+   "documentId": null,
+   "expectedValue": "2026-09-30",
+   "actualValue": "sem nota",
+   "details": {
+    "orderNumber": "PC-2026-0043"
+   },
+   "version": 1,
+   "createdAt": "2026-12-21T21:41:32.086945Z",
+   "updatedAt": "2026-12-21T21:41:36.571738Z",
+   "resolvedAt": null
+  }
+ ],
+ "histories": {
+  "01a29a8d-7736-7434-ba33-2db7d5bb062d": {
+   "finding": {
+    "id": "01a29a8d-7736-7434-ba33-2db7d5bb062d",
+    "ruleCode": "PAYMENT_WITHOUT_INVOICE",
+    "severity": "HIGH",
+    "status": "DISMISSED",
+    "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+    "invoiceId": null,
+    "purchaseOrderId": null,
+    "paymentId": "01a29a8d-67b3-705a-b434-b5f1684ba7dd",
+    "documentId": null,
+    "expectedValue": "nota vinculada",
+    "actualValue": "89.90",
+    "details": {
+     "reference": "PAG-2026-104",
+     "paymentDate": "2026-11-12"
+    },
+    "version": 1,
+    "createdAt": "2026-12-21T21:41:32.087618Z",
+    "updatedAt": "2026-12-21T21:41:36.586729Z",
+    "resolvedAt": null
+   },
+   "events": [
+    {
+     "action": "OPENED",
+     "actorUserId": null,
+     "comment": null,
+     "occurredAt": "2026-12-21T21:41:32.084684Z"
+    },
+    {
+     "action": "DISMISSED",
+     "actorUserId": "01a29a8d-5f2d-7b8a-a115-2fad94bfc3c2",
+     "comment": "Pagamento de um serviço, que não tem NF-e.",
+     "occurredAt": "2026-12-21T21:41:36.588437Z"
+    }
+   ]
+  },
+  "01a29a8d-7736-7a46-a806-bc582d053011": {
+   "finding": {
+    "id": "01a29a8d-7736-7a46-a806-bc582d053011",
+    "ruleCode": "PAYMENT_AMOUNT_MISMATCH",
+    "severity": "CRITICAL",
+    "status": "OPEN",
+    "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+    "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+    "purchaseOrderId": null,
+    "paymentId": null,
+    "documentId": null,
+    "expectedValue": "1000.00",
+    "actualValue": "1500.00",
+    "details": {},
+    "version": 0,
+    "createdAt": "2026-12-21T21:41:32.087528Z",
+    "updatedAt": "2026-12-21T21:41:32.087528Z",
+    "resolvedAt": null
+   },
+   "events": [
+    {
+     "action": "OPENED",
+     "actorUserId": null,
+     "comment": null,
+     "occurredAt": "2026-12-21T21:41:32.084684Z"
+    }
+   ]
+  },
+  "01a29a8d-7736-7a36-be73-7dc5a2af101a": {
+   "finding": {
+    "id": "01a29a8d-7736-7a36-be73-7dc5a2af101a",
+    "ruleCode": "PAYMENT_DUPLICATE",
+    "severity": "CRITICAL",
+    "status": "OPEN",
+    "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+    "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+    "purchaseOrderId": null,
+    "paymentId": "01a29a8d-67b2-730b-93b1-ba75a1245057",
+    "documentId": null,
+    "expectedValue": "1",
+    "actualValue": "2",
+    "details": {
+     "amount": "500.00",
+     "references": "PAG-2026-102,PAG-2026-103",
+     "paymentDate": "2026-11-10"
+    },
+    "version": 0,
+    "createdAt": "2026-12-21T21:41:32.087446Z",
+    "updatedAt": "2026-12-21T21:41:32.087446Z",
+    "resolvedAt": null
+   },
+   "events": [
+    {
+     "action": "OPENED",
+     "actorUserId": null,
+     "comment": null,
+     "occurredAt": "2026-12-21T21:41:32.084684Z"
+    }
+   ]
+  },
+  "01a29a8d-7736-700a-a22e-73070c45b528": {
+   "finding": {
+    "id": "01a29a8d-7736-700a-a22e-73070c45b528",
+    "ruleCode": "ORDER_TOTAL_EXCEEDED",
+    "severity": "HIGH",
+    "status": "OPEN",
+    "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+    "invoiceId": null,
+    "purchaseOrderId": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+    "paymentId": null,
+    "documentId": null,
+    "expectedValue": "945.00",
+    "actualValue": "995.00",
+    "details": {
+     "orderNumber": "PC-2026-0042"
+    },
+    "version": 0,
+    "createdAt": "2026-12-21T21:41:32.087362Z",
+    "updatedAt": "2026-12-21T21:41:32.087362Z",
+    "resolvedAt": null
+   },
+   "events": [
+    {
+     "action": "OPENED",
+     "actorUserId": null,
+     "comment": null,
+     "occurredAt": "2026-12-21T21:41:32.084684Z"
+    }
+   ]
+  },
+  "01a29a8d-7736-737a-be7a-6612d00d366c": {
+   "finding": {
+    "id": "01a29a8d-7736-737a-be7a-6612d00d366c",
+    "ruleCode": "UNIT_PRICE_MISMATCH",
+    "severity": "HIGH",
+    "status": "OPEN",
+    "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+    "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+    "purchaseOrderId": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+    "paymentId": null,
+    "documentId": null,
+    "expectedValue": "0.30",
+    "actualValue": "0.35",
+    "details": {
+     "orderLine": "1",
+     "invoiceLine": "1",
+     "orderNumber": "PC-2026-0042"
+    },
+    "version": 0,
+    "createdAt": "2026-12-21T21:41:32.087257Z",
+    "updatedAt": "2026-12-21T21:41:32.087257Z",
+    "resolvedAt": null
+   },
+   "events": [
+    {
+     "action": "OPENED",
+     "actorUserId": null,
+     "comment": null,
+     "occurredAt": "2026-12-21T21:41:32.084684Z"
+    }
+   ]
+  },
+  "01a29a8d-7736-79b7-b1a2-8664b2e9c62d": {
+   "finding": {
+    "id": "01a29a8d-7736-79b7-b1a2-8664b2e9c62d",
+    "ruleCode": "ORDER_NOT_INVOICED",
+    "severity": "LOW",
+    "status": "ACKNOWLEDGED",
+    "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+    "invoiceId": null,
+    "purchaseOrderId": "01a29a8d-675d-7e30-b242-7b26888e8dfc",
+    "paymentId": null,
+    "documentId": null,
+    "expectedValue": "2026-09-30",
+    "actualValue": "sem nota",
+    "details": {
+     "orderNumber": "PC-2026-0043"
+    },
+    "version": 1,
+    "createdAt": "2026-12-21T21:41:32.086945Z",
+    "updatedAt": "2026-12-21T21:41:36.571738Z",
+    "resolvedAt": null
+   },
+   "events": [
+    {
+     "action": "OPENED",
+     "actorUserId": null,
+     "comment": null,
+     "occurredAt": "2026-12-21T21:41:32.084684Z"
+    },
+    {
+     "action": "ACKNOWLEDGED",
+     "actorUserId": "01a29a8d-5f2d-7b8a-a115-2fad94bfc3c2",
+     "comment": null,
+     "occurredAt": "2026-12-21T21:41:36.573683Z"
+    }
+   ]
+  }
+ },
+ "documents": [
+  {
+   "id": "01a29a8d-61a5-781d-88cf-02e256a3fa97",
+   "type": "DANFE_PDF",
+   "status": "PROCESSED",
+   "statusReason": null,
+   "originalFilename": "danfe-sem-xml.pdf",
+   "contentType": "application/pdf",
+   "sizeBytes": 994,
+   "sha256": "2792cf15f8571893afcf5a78fc68e1c838f5aed3e393b3392adb9fbf9949b921",
+   "companyId": null,
+   "relatedAccessKey": "35260912345678000195550010000010431202609100",
+   "uploadedBy": "01a29a8d-5f2d-7b8a-a115-2fad94bfc3c2",
+   "createdAt": "2026-12-21T21:41:26.565982Z",
+   "updatedAt": "2026-12-21T21:41:28.399023Z"
+  },
+  {
+   "id": "01a29a8d-614e-7cea-b9d0-b81a8ef9ce59",
+   "type": "DANFE_PDF",
+   "status": "PROCESSED",
+   "statusReason": null,
+   "originalFilename": "danfe.pdf",
+   "contentType": "application/pdf",
+   "sizeBytes": 994,
+   "sha256": "9f2b48fc543742de017f87cdcc0aa1a175e9df0a36c2efe94039d1d0e4eb5319",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "relatedAccessKey": "35260912345678000195550010000010421202609103",
+   "uploadedBy": "01a29a8d-5f2d-7b8a-a115-2fad94bfc3c2",
+   "createdAt": "2026-12-21T21:41:26.478603Z",
+   "updatedAt": "2026-12-21T21:41:28.399029Z"
+  },
+  {
+   "id": "01a29a8d-60f1-7b14-b01e-d0d505105948",
+   "type": "PAYMENT_CSV",
+   "status": "PROCESSED",
+   "statusReason": null,
+   "originalFilename": "pagamentos.csv",
+   "contentType": "text/csv",
+   "sizeBytes": 439,
+   "sha256": "185166e7a594ab8cac633022a8170d21342c02aa27a5d5ff23ba66362066a211",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "relatedAccessKey": null,
+   "uploadedBy": "01a29a8d-5f2d-7b8a-a115-2fad94bfc3c2",
+   "createdAt": "2026-12-21T21:41:26.385674Z",
+   "updatedAt": "2026-12-21T21:41:28.117206Z"
+  },
+  {
+   "id": "01a29a8d-6096-71df-ac79-f0cfcf7b5d4a",
+   "type": "PURCHASE_ORDER_CSV",
+   "status": "PROCESSED",
+   "statusReason": null,
+   "originalFilename": "pedidos.csv",
+   "contentType": "text/csv",
+   "sizeBytes": 610,
+   "sha256": "c8275b94260f6ab752750a4301880580916668a4580ca5334de65fa94016d6c8",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "relatedAccessKey": null,
+   "uploadedBy": "01a29a8d-5f2d-7b8a-a115-2fad94bfc3c2",
+   "createdAt": "2026-12-21T21:41:26.294496Z",
+   "updatedAt": "2026-12-21T21:41:28.032895Z"
+  },
+  {
+   "id": "01a29a8d-6029-7253-9841-2fd1bddff848",
+   "type": "NFE",
+   "status": "PROCESSED",
+   "statusReason": null,
+   "originalFilename": "nota.xml",
+   "contentType": "application/xml",
+   "sizeBytes": 5625,
+   "sha256": "ac6e45e1dfe1e75f1a84d2e5c78d9cb0039c411564d9e30ed2acae86031bdd1e",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "relatedAccessKey": "35260912345678000195550010000010421202609103",
+   "uploadedBy": "01a29a8d-5f2d-7b8a-a115-2fad94bfc3c2",
+   "createdAt": "2026-12-21T21:41:26.186353Z",
+   "updatedAt": "2026-12-21T21:41:28.082118Z"
+  }
+ ],
+ "issues": {
+  "01a29a8d-61a5-781d-88cf-02e256a3fa97": [],
+  "01a29a8d-614e-7cea-b9d0-b81a8ef9ce59": [],
+  "01a29a8d-60f1-7b14-b01e-d0d505105948": [],
+  "01a29a8d-6096-71df-ac79-f0cfcf7b5d4a": [],
+  "01a29a8d-6029-7253-9841-2fd1bddff848": []
+ },
+ "invoices": [
+  {
+   "id": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "accessKey": "35260912345678000195550010000010421202609103",
+   "series": 1,
+   "number": 1042,
+   "status": "ACTIVE",
+   "issuedAt": "2026-09-10T13:15:00Z",
+   "productsAmount": 995,
+   "totalAmount": 1000,
+   "orderReference": "PC-2026-0042",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-6029-7253-9841-2fd1bddff848"
+  }
+ ],
+ "invoiceById": {
+  "01a29a8d-677a-7c2f-9958-a216b4769b9d": {
+   "id": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "accessKey": "35260912345678000195550010000010421202609103",
+   "series": 1,
+   "number": 1042,
+   "status": "ACTIVE",
+   "issuedAt": "2026-09-10T13:15:00Z",
+   "productsAmount": 995,
+   "totalAmount": 1000,
+   "orderReference": "PC-2026-0042",
+   "authorizationProtocol": "135260000001042",
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-6029-7253-9841-2fd1bddff848",
+   "cancellation": null,
+   "items": [
+    {
+     "id": "01a29a8d-677e-7fde-9a82-d440546b3add",
+     "lineNumber": 1,
+     "supplierCode": "PAR-M8",
+     "gtin": "7890000000017",
+     "description": "Parafuso sextavado M8 x 40 mm",
+     "ncm": "73181500",
+     "cfop": "5102",
+     "unit": "UN",
+     "quantity": 1000,
+     "unitPrice": 0.35,
+     "totalAmount": 350,
+     "inProductsTotal": true,
+     "orderReference": "PC-2026-0042",
+     "orderLineReference": 1,
+     "discountAmount": 0
+    },
+    {
+     "id": "01a29a8d-677e-781b-905c-6c25f0676ca9",
+     "lineNumber": 2,
+     "supplierCode": "LUV-G",
+     "gtin": null,
+     "description": "Luva de proteção nitrílica tamanho G",
+     "ncm": "40151900",
+     "cfop": "5102",
+     "unit": "UN",
+     "quantity": 50,
+     "unitPrice": 12.9,
+     "totalAmount": 645,
+     "inProductsTotal": true,
+     "orderReference": "PC-2026-0042",
+     "orderLineReference": 2,
+     "discountAmount": 0
+    },
+    {
+     "id": "01a29a8d-677e-785a-ada7-c584ea524808",
+     "lineNumber": 3,
+     "supplierCode": "CAT-26",
+     "gtin": null,
+     "description": "Catálogo de produtos (brinde)",
+     "ncm": "49111090",
+     "cfop": "5102",
+     "unit": "UN",
+     "quantity": 1,
+     "unitPrice": 5,
+     "totalAmount": 5,
+     "inProductsTotal": false,
+     "orderReference": null,
+     "orderLineReference": null,
+     "discountAmount": 0
+    }
+   ],
+   "installments": [
+    {
+     "number": "001",
+     "dueDate": "2026-10-10",
+     "amount": 500
+    },
+    {
+     "number": "002",
+     "dueDate": "2026-11-10",
+     "amount": 500
+    }
+   ]
+  }
+ },
+ "orderById": {
+  "01a29a8d-675d-7e30-b242-7b26888e8dfc": {
+   "id": "01a29a8d-675d-7e30-b242-7b26888e8dfc",
+   "orderNumber": "PC-2026-0043",
+   "issueDate": "2026-09-01",
+   "expectedDeliveryDate": "2026-09-30",
+   "totalAmount": 40,
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-6096-71df-ac79-f0cfcf7b5d4a",
+   "items": [
+    {
+     "id": "01a29a8d-675d-7e47-85b3-5690304ccbff",
+     "lineNumber": 1,
+     "itemCode": "MP-002",
+     "gtin": null,
+     "description": "Arruela lisa M8",
+     "unit": "UN",
+     "quantity": 500,
+     "unitPrice": 0.08,
+     "totalAmount": 40
+    }
+   ]
+  },
+  "01a29a8d-675b-7130-9141-1fc7408cb4e3": {
+   "id": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+   "orderNumber": "PC-2026-0042",
+   "issueDate": "2026-09-01",
+   "expectedDeliveryDate": "2026-09-15",
+   "totalAmount": 945,
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-6096-71df-ac79-f0cfcf7b5d4a",
+   "items": [
+    {
+     "id": "01a29a8d-675d-79d3-ad40-5d01227fb639",
+     "lineNumber": 1,
+     "itemCode": "MP-001",
+     "gtin": "7890000000017",
+     "description": "Parafuso sextavado M8 x 40 mm",
+     "unit": "UN",
+     "quantity": 1000,
+     "unitPrice": 0.3,
+     "totalAmount": 300
+    },
+    {
+     "id": "01a29a8d-675d-702f-bbd3-24739c8d0354",
+     "lineNumber": 2,
+     "itemCode": "EPI-014",
+     "gtin": null,
+     "description": "Luva de proteção nitrílica tamanho G",
+     "unit": "UN",
+     "quantity": 50,
+     "unitPrice": 12.9,
+     "totalAmount": 645
+    }
+   ]
+  }
+ },
+ "paymentById": {
+  "01a29a8d-67b3-705a-b434-b5f1684ba7dd": {
+   "id": "01a29a8d-67b3-705a-b434-b5f1684ba7dd",
+   "externalReference": "PAG-2026-104",
+   "paymentDate": "2026-11-12",
+   "amount": 89.9,
+   "invoiceAccessKey": null,
+   "invoiceNumber": 9999,
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-60f1-7b14-b01e-d0d505105948"
+  },
+  "01a29a8d-67b3-7390-8592-5f1123ac81b9": {
+   "id": "01a29a8d-67b3-7390-8592-5f1123ac81b9",
+   "externalReference": "PAG-2026-103",
+   "paymentDate": "2026-11-10",
+   "amount": 500,
+   "invoiceAccessKey": null,
+   "invoiceNumber": 1042,
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-60f1-7b14-b01e-d0d505105948"
+  },
+  "01a29a8d-67b2-730b-93b1-ba75a1245057": {
+   "id": "01a29a8d-67b2-730b-93b1-ba75a1245057",
+   "externalReference": "PAG-2026-102",
+   "paymentDate": "2026-11-10",
+   "amount": 500,
+   "invoiceAccessKey": null,
+   "invoiceNumber": 1042,
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-60f1-7b14-b01e-d0d505105948"
+  },
+  "01a29a8d-67b2-7ccd-ba5c-58d18f29afa4": {
+   "id": "01a29a8d-67b2-7ccd-ba5c-58d18f29afa4",
+   "externalReference": "PAG-2026-101",
+   "paymentDate": "2026-10-10",
+   "amount": 500,
+   "invoiceAccessKey": "35260912345678000195550010000010421202609103",
+   "invoiceNumber": null,
+   "companyId": "01a29a8d-5f2e-73d7-8d94-fcd51be589e5",
+   "supplier": {
+    "id": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxIdType": "CNPJ",
+    "taxId": "12345678000195",
+    "taxIdFormatted": "12.345.678/0001-95",
+    "legalName": "Fornecedor Exemplo Ltda"
+   },
+   "documentId": "01a29a8d-60f1-7b14-b01e-d0d505105948"
+  }
+ },
+ "invoiceOrders": [
+  {
+   "id": "01a29a8d-6f55-7073-8363-c79aa69f59bc",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "purchaseOrderId": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+   "matchMethod": "ORDER_REFERENCE"
+  }
+ ],
+ "invoiceItems": [
+  {
+   "id": "01a29a8d-6f57-7ed9-9d6a-0a024c1a57b2",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "invoiceItemId": "01a29a8d-677e-781b-905c-6c25f0676ca9",
+   "purchaseOrderId": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+   "purchaseOrderItemId": "01a29a8d-675d-702f-bbd3-24739c8d0354",
+   "matchMethod": "ORDER_REFERENCE"
+  },
+  {
+   "id": "01a29a8d-6f57-7919-b5e9-2ed72a8589a4",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "invoiceItemId": "01a29a8d-677e-7fde-9a82-d440546b3add",
+   "purchaseOrderId": "01a29a8d-675b-7130-9141-1fc7408cb4e3",
+   "purchaseOrderItemId": "01a29a8d-675d-79d3-ad40-5d01227fb639",
+   "matchMethod": "ORDER_REFERENCE"
+  }
+ ],
+ "paymentLinks": [
+  {
+   "id": "01a29a8d-6f77-7cbc-a32d-84248b94f0aa",
+   "paymentId": "01a29a8d-67b2-7ccd-ba5c-58d18f29afa4",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "allocatedAmount": 500,
+   "matchMethod": "ACCESS_KEY"
+  },
+  {
+   "id": "01a29a8d-6f76-7588-b98a-c19f9ee7d883",
+   "paymentId": "01a29a8d-67b2-730b-93b1-ba75a1245057",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "allocatedAmount": 500,
+   "matchMethod": "INVOICE_NUMBER"
+  },
+  {
+   "id": "01a29a8d-6f76-7261-8282-6fab8f399e65",
+   "paymentId": "01a29a8d-67b3-7390-8592-5f1123ac81b9",
+   "invoiceId": "01a29a8d-677a-7c2f-9958-a216b4769b9d",
+   "allocatedAmount": 500,
+   "matchMethod": "INVOICE_NUMBER"
+  }
+ ],
+ "runs": [
+  {
+   "id": "01a29a8d-6f79-7e0a-844a-cd34a11c246d",
+   "trigger": "IMPORT",
+   "status": "SUCCEEDED",
+   "requestedAt": "2026-12-21T21:41:30.105924Z",
+   "finishedAt": "2026-12-21T21:41:32.084684Z",
+   "openedCount": 6,
+   "reopenedCount": 0,
+   "resolvedCount": 0
+  }
+ ],
+ "summary": {
+  "total": 4,
+  "bySeverity": [
+   {
+    "severity": "CRITICAL",
+    "total": 2
+   },
+   {
+    "severity": "HIGH",
+    "total": 2
+   },
+   {
+    "severity": "MEDIUM",
+    "total": 0
+   },
+   {
+    "severity": "LOW",
+    "total": 0
+   }
+  ],
+  "byRule": [
+   {
+    "ruleCode": "PAYMENT_DUPLICATE",
+    "total": 1
+   },
+   {
+    "ruleCode": "UNIT_PRICE_MISMATCH",
+    "total": 1
+   },
+   {
+    "ruleCode": "ORDER_TOTAL_EXCEEDED",
+    "total": 1
+   },
+   {
+    "ruleCode": "PAYMENT_AMOUNT_MISMATCH",
+    "total": 1
+   }
+  ],
+  "bySupplier": [
+   {
+    "supplierId": "01a29a8d-6749-7133-9bbd-c633e7b04a87",
+    "taxId": "12345678000195",
+    "legalName": "Fornecedor Exemplo Ltda",
+    "total": 4
+   }
+  ],
+  "byMonth": [
+   {
+    "month": "2026-12",
+    "total": 4
+   }
+  ]
+ },
+ "exports": {
+  "OPEN": "﻿\"gravidade\";\"regra\";\"situacao\";\"empresa_cnpj\";\"fornecedor_cnpj\";\"fornecedor\";\"nota\";\"pedido\";\"pagamento\";\"esperado\";\"encontrado\";\"detalhes\";\"aberta_em\";\"atualizada_em\";\"id\"\r\n\"CRITICAL\";\"PAYMENT_DUPLICATE\";\"OPEN\";\"12.ABC.345/01DE-35\";\"12.345.678/0001-95\";\"Fornecedor Exemplo Ltda\";\"1042\";\"\";\"PAG-2026-102\";\"1\";\"2\";\"amount=500.00, paymentDate=2026-11-10, references=PAG-2026-102,PAG-2026-103\";\"2026-12-21 18:41\";\"2026-12-21 18:41\";\"01a29a8d-7736-7a36-be73-7dc5a2af101a\"\r\n\"CRITICAL\";\"PAYMENT_AMOUNT_MISMATCH\";\"OPEN\";\"12.ABC.345/01DE-35\";\"12.345.678/0001-95\";\"Fornecedor Exemplo Ltda\";\"1042\";\"\";\"\";\"1000.00\";\"1500.00\";\"\";\"2026-12-21 18:41\";\"2026-12-21 18:41\";\"01a29a8d-7736-7a46-a806-bc582d053011\"\r\n\"HIGH\";\"UNIT_PRICE_MISMATCH\";\"OPEN\";\"12.ABC.345/01DE-35\";\"12.345.678/0001-95\";\"Fornecedor Exemplo Ltda\";\"1042\";\"PC-2026-0042\";\"\";\"0.30\";\"0.35\";\"invoiceLine=1, orderLine=1, orderNumber=PC-2026-0042\";\"2026-12-21 18:41\";\"2026-12-21 18:41\";\"01a29a8d-7736-737a-be7a-6612d00d366c\"\r\n\"HIGH\";\"ORDER_TOTAL_EXCEEDED\";\"OPEN\";\"12.ABC.345/01DE-35\";\"12.345.678/0001-95\";\"Fornecedor Exemplo Ltda\";\"\";\"PC-2026-0042\";\"\";\"945.00\";\"995.00\";\"orderNumber=PC-2026-0042\";\"2026-12-21 18:41\";\"2026-12-21 18:41\";\"01a29a8d-7736-700a-a22e-73070c45b528\"\r\n",
+  "ACKNOWLEDGED": "﻿\"gravidade\";\"regra\";\"situacao\";\"empresa_cnpj\";\"fornecedor_cnpj\";\"fornecedor\";\"nota\";\"pedido\";\"pagamento\";\"esperado\";\"encontrado\";\"detalhes\";\"aberta_em\";\"atualizada_em\";\"id\"\r\n\"LOW\";\"ORDER_NOT_INVOICED\";\"ACKNOWLEDGED\";\"12.ABC.345/01DE-35\";\"12.345.678/0001-95\";\"Fornecedor Exemplo Ltda\";\"\";\"PC-2026-0043\";\"\";\"2026-09-30\";\"sem nota\";\"orderNumber=PC-2026-0043\";\"2026-12-21 18:41\";\"2026-12-21 18:41\";\"01a29a8d-7736-79b7-b1a2-8664b2e9c62d\"\r\n",
+  "DISMISSED": "﻿\"gravidade\";\"regra\";\"situacao\";\"empresa_cnpj\";\"fornecedor_cnpj\";\"fornecedor\";\"nota\";\"pedido\";\"pagamento\";\"esperado\";\"encontrado\";\"detalhes\";\"aberta_em\";\"atualizada_em\";\"id\"\r\n\"HIGH\";\"PAYMENT_WITHOUT_INVOICE\";\"DISMISSED\";\"12.ABC.345/01DE-35\";\"12.345.678/0001-95\";\"Fornecedor Exemplo Ltda\";\"\";\"\";\"PAG-2026-104\";\"nota vinculada\";\"89.90\";\"paymentDate=2026-11-12, reference=PAG-2026-104\";\"2026-12-21 18:41\";\"2026-12-21 18:41\";\"01a29a8d-7736-7434-ba33-2db7d5bb062d\"\r\n"
+ },
+ "templates": {
+  "PURCHASE_ORDER_CSV": "﻿company_cnpj;order_number;supplier_cnpj;supplier_name;issue_date;expected_delivery_date;line_number;item_code;gtin;description;unit;quantity;unit_price\r\n",
+  "PAYMENT_CSV": "﻿company_cnpj;external_reference;supplier_cnpj;payment_date;amount;invoice_access_key;invoice_number\r\n"
+ }
+}

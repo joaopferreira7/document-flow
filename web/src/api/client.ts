@@ -18,6 +18,13 @@ let accessToken: string | null = null
 let refreshing: Promise<Organization | null> | null = null
 let onSession: (organization: Organization | null) => void = () => {}
 
+/** Quem responde às chamadas: a rede ou, na demonstração sem servidor, as respostas gravadas. */
+let answer: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init)
+
+export function answerWith(api: typeof answer): void {
+  answer = api
+}
+
 export function listenToSession(listener: (organization: Organization | null) => void): void {
   onSession = listener
 }
@@ -25,7 +32,7 @@ export function listenToSession(listener: (organization: Organization | null) =>
 async function send(path: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(BASE + path, init)
+    response = await answer(BASE + path, init)
   } catch {
     throw new ApiError(0, 'Não foi possível falar com o servidor. Verifique a conexão e tente de novo.')
   }

@@ -37,6 +37,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # a versão publicada na Vercel, com as respostas gravadas
+      - run: npm run build:demo
 
   # dependências e sistema da imagem: falha se houver falha alta ou crítica com correção disponível
   image-scan:
