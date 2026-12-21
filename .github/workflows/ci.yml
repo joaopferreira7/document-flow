@@ -21,6 +21,23 @@ jobs:
       # testes de unidade, fronteiras entre módulos e integração com Testcontainers
       - run: chmod +x mvnw && ./mvnw -B verify
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
   # dependências e sistema da imagem: falha se houver falha alta ou crítica com correção disponível
   image-scan:
     runs-on: ubuntu-latest

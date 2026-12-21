@@ -86,6 +86,7 @@ API e workers são o mesmo artefato. A propriedade `documentflow.worker.enabled`
 | Documentação | springdoc-openapi 3.3.x |
 | Testes | JUnit 6 (Jupiter, gerenciado pelo Boot; ver D1), Mockito, AssertJ, Testcontainers, Awaitility |
 | Threads | Virtual threads habilitadas na API |
+| Telas (`web/`) | React 19, TypeScript, Vite, TanStack Query, React Router; Vitest e Testing Library |
 
 ## 4. Módulos
 
@@ -324,7 +325,8 @@ Cada mudança de situação fica em `finding_event`, que a aplicação só conse
 - Limite de tentativas por IP e por conta e bloqueio temporário (5 erros seguidos bloqueiam a conta por 15 min, menos a de demonstração; 30 falhas por IP em 15 min geram 429). E-mail inexistente, senha errada e conta bloqueada recebem a mesma resposta, e o e-mail inexistente também passa por uma verificação Argon2 para o tempo de resposta não denunciar a diferença.
 - Mudança de perfil vale no próximo token; desativação revoga os refresh tokens. A janela de até 15 min é aceita e documentada, com uma exceção: quem altera membros e convites tem o vínculo e o perfil conferidos no banco a cada chamada, para que um token antigo não sirva para desfazer a própria desativação ou rebaixamento.
 - O limite por IP usa o endereço da conexão. Atrás de um proxy reverso, ligar `server.forward-headers-strategy` (e confiar só no proxy), senão todos os clientes viram um IP só.
-- No MVP os tokens vão no corpo da resposta; quando o front-end React chegar, o refresh token passa a cookie `HttpOnly`, `Secure`, `SameSite`, com proteção CSRF no endpoint de renovação.
+- **Navegador:** com o cabeçalho `X-Session-Mode: cookie`, login, renovação, troca de organização e logout usam o refresh token num cookie `HttpOnly`, `Secure`, `SameSite=Strict`, restrito a `/api/v1/auth`, e ele não aparece no corpo. O cabeçalho é também a proteção contra CSRF: outro site não consegue enviá-lo, porque a API não libera CORS; o cookie sozinho recebe 400. O access token fica só na memória da página. Sem o cabeçalho, os outros clientes continuam recebendo os dois tokens no corpo.
+- As telas fazem uma renovação por vez, inclusive entre abas (Web Locks): duas ao mesmo tempo pareceriam reuso de token e derrubariam a sessão.
 
 ### 9.2 Autorização
 RBAC por perfil do membro na organização ativa ([matriz](REQUIREMENTS.md#11-autenticação-usuários-e-organizações)), com `@PreAuthorize` nos controllers e negação por padrão; um teste falha se algum endpoint não declarar quem pode chamá-lo. Recurso de outra organização responde **404**, não 403.

@@ -6,6 +6,7 @@ import com.documentflow.iam.application.AuthService.RegisterCommand;
 import com.documentflow.shared.security.Authz;
 import com.documentflow.shared.taxid.ValidCnpj;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -26,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     private final AuthService auth;
+    private final SessionCookie cookie;
 
-    AuthController(AuthService auth) {
+    AuthController(AuthService auth, SessionCookie cookie) {
         this.auth = auth;
+        this.cookie = cookie;
     }
 
     @PostMapping("/register")
@@ -43,29 +46,38 @@ class AuthController {
     @PostMapping("/login")
     @PreAuthorize(Authz.PUBLIC)
     @SecurityRequirements
-    AuthResult login(@Valid @RequestBody LoginRequest r, HttpServletRequest request) {
-        return auth.login(r.email(), r.password(), r.organizationId(), request.getRemoteAddr());
+    AuthResult login(@Valid @RequestBody LoginRequest r, HttpServletRequest request, HttpServletResponse response) {
+        return cookie.deliver(auth.login(r.email(), r.password(), r.organizationId(), request.getRemoteAddr()),
+                request, response);
     }
 
     @PostMapping("/refresh")
     @PreAuthorize(Authz.PUBLIC)
     @SecurityRequirements
-    AuthResult refresh(@Valid @RequestBody RefreshRequest r) {
-        return auth.refresh(r.refreshToken());
+    AuthResult refresh(@Valid @RequestBody(required = false) RefreshRequest r, HttpServletRequest request,
+            HttpServletResponse response) {
+        return cookie.deliver(auth.refresh(cookie.read(request, tokenOf(r))), request, response);
     }
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize(Authz.PUBLIC)
     @SecurityRequirements
-    void logout(@Valid @RequestBody RefreshRequest r) {
-        auth.logout(r.refreshToken());
+    void logout(@Valid @RequestBody(required = false) RefreshRequest r, HttpServletRequest request,
+            HttpServletResponse response) {
+        auth.logout(cookie.read(request, tokenOf(r)));
+        cookie.clear(request, response);
     }
 
     @PostMapping("/switch-organization")
     @PreAuthorize(Authz.ANY_MEMBER)
-    AuthResult switchOrganization(@Valid @RequestBody SwitchRequest r) {
-        return auth.switchOrganization(r.organizationId());
+    AuthResult switchOrganization(@Valid @RequestBody SwitchRequest r, HttpServletRequest request,
+            HttpServletResponse response) {
+        return cookie.deliver(auth.switchOrganization(r.organizationId()), request, response);
+    }
+
+    private static String tokenOf(RefreshRequest request) {
+        return request == null ? null : request.refreshToken();
     }
 
     record RegisterRequest(

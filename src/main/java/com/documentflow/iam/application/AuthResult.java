@@ -11,6 +11,11 @@ public record AuthResult(String accessToken, String tokenType, long expiresIn, S
     public record OrganizationSummary(UUID id, String name, Role role) {
     }
 
+    /** Para o navegador, que recebe o refresh token num cookie. */
+    public AuthResult withoutRefreshToken() {
+        return new AuthResult(accessToken, tokenType, expiresIn, null, organization, organizations);
+    }
+
     static AuthResult of(TokenService.IssuedTokens tokens, OrganizationSummary active,
             List<OrganizationSummary> all) {
         return new AuthResult(tokens.accessToken(), "Bearer", tokens.expiresIn(), tokens.refreshToken(), active, all);
