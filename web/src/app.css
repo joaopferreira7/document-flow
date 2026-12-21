@@ -185,6 +185,7 @@ td.wrong { font-weight: 600; }
 
 /* No celular cada linha da tabela vira um bloco com os nomes das colunas */
 @media (max-width: 700px) {
+  .login-example :is(th, td) { padding-inline: 8px; }
   .list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .list, .list tbody, .list tr { display: block; }
   .list tr { padding: 10px 0; border-bottom: 1px solid var(--ink); }

@@ -13,6 +13,6 @@ export default defineConfig({
     restoreMocks: true,
     unstubGlobals: true,
     // o .env.local de quem roda não pode mudar o resultado
-    env: { VITE_DEMO_EMAIL: '', VITE_DEMO_PASSWORD: '' },
+    env: { VITE_DEMO_EMAIL: '', VITE_DEMO_PASSWORD: '', VITE_RECORDED: '' },
   },
 })

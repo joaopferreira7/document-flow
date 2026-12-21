@@ -1,7 +1,9 @@
 import { cleanup, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { answerWith } from './api/client'
 import type { Finding } from './api/types'
+import { recordedApi } from './demo/server'
 import { fakeApi, finding, page } from './test/api'
 import { renderApp } from './test/render'
 
@@ -215,4 +217,24 @@ test('leaving goes back to the login', async () => {
   await user.click(await screen.findByRole('button', { name: 'Sair' }))
 
   expect(await screen.findByRole('button', { name: 'Entrar' })).toBeTruthy()
+})
+
+test('the published demo works without a server', async () => {
+  const network = vi.fn()
+  vi.stubGlobal('fetch', network)
+  vi.stubEnv('VITE_RECORDED', 'true')
+  sessionStorage.clear()
+  answerWith(recordedApi)
+  try {
+    renderApp('/divergencias')
+    const enter = await screen.findByRole('button', { name: 'Abrir a demonstração' })
+    expect(screen.queryByLabelText('Senha')).toBeNull()
+    await userEvent.click(enter)
+    expect(await listed()).toHaveLength(4)
+    expect(await screen.findByText(/Sua conta só consulta/)).toBeTruthy()
+    expect(network).not.toHaveBeenCalled()
+  } finally {
+    answerWith((url, init) => fetch(url, init))
+    vi.unstubAllEnvs()
+  }
 })

@@ -89,7 +89,8 @@ Destino decidido em 20/12/2026: **demonstração pública de portfólio, só com
 - [x] ClamAV, revisão de segurança, varredura de dependências e imagem
 - [x] Teste de carga contra os RNFs
 - [x] Backup e restauração testados; retenção e LGPD
-- [ ] Deploy com TLS; Swagger desligado ou autenticado (hoje responde também no perfil `prod`)
+- [x] Configuração de produção com TLS e Swagger desligado por padrão, ensaiada nesta máquina
+- A API não vai para um servidor por enquanto (decisão de 21/12/2026, na Fase 9)
 
 **Row-Level Security (20/12/2026):** migração V11. `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 310 de integração). A V11 foi aplicada sobre uma cópia do volume existente (versão 6 para 11, dados preservados) e a demo passou por cima, com a imagem em Java 21. Confirmado no GitHub Actions (Java 21) no commit `560444e`.
 
@@ -109,7 +110,7 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Suíte e CI:** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 317 de integração). Confirmado no GitHub Actions (Java 21), com a varredura da imagem, no commit `13a2596`.
 
-**Falta para fechar a fase:** publicar num servidor com um domínio (precisa de uma conta sua; o passo a passo está em [OPERATIONS](OPERATIONS.md)). A demonstração tem uma conta só de leitura com dados de exemplo, recriados a cada limpeza (`scripts/reset-demo.sh`); o cadastro fica fechado. A senha do visitante ainda precisa ser divulgada no README e na página, quando houver domínio. Antes de dados reais, ainda: prazo de guarda fiscal confirmado com um contador, aviso de privacidade, encarregado e disco cifrado.
+**Se um dia a API for para um servidor:** o passo a passo está em [OPERATIONS](OPERATIONS.md), com uma conta só de leitura, dados de exemplo recriados a cada limpeza (`scripts/reset-demo.sh`) e o cadastro fechado. A configuração nunca rodou fora desta máquina. Antes de dados reais, ainda: prazo de guarda fiscal confirmado com um contador, aviso de privacidade, encarregado e disco cifrado.
 
 ## Fase 9 — Telas
 
@@ -117,15 +118,18 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 - [x] Login, painel, divergências e documentos, em React e TypeScript (`web/`)
 - [x] Perfil só de leitura sem botões que alteram dados; uso no celular
 - [x] Testes das telas e build no CI
-- [ ] Publicar as telas junto com a API
+- [x] Versão das telas que funciona sem servidor, com respostas gravadas da API
+- [ ] Publicar essa versão na Vercel
 
 **Pronto quando:** um visitante abre a demonstração pelo navegador, sem instalar nada.
 
-**Resultado (21/12/2026):** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 324 de integração) e 35 testes das telas no Node 26. Conferido no navegador contra a aplicação de verdade, como dono e como visitante: entrar, sair, recarregar, token vencido, quatro janelas ao mesmo tempo, reconhecer, descartar, conferir, enviar arquivos e baixar as planilhas. Falta: rodar no GitHub Actions (Java 21 e Node 24), num celular de verdade e no Safari.
+**Resultado (21/12/2026):** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 324 de integração) e 35 testes das telas no Node 26. Conferido no navegador contra a aplicação de verdade, como dono e como visitante: entrar, sair, recarregar, token vencido, quatro janelas ao mesmo tempo, reconhecer, descartar, conferir, enviar arquivos e baixar as planilhas. Confirmado no GitHub Actions (Java 21 e Node 24) no commit `f752968`. Falta conferir num celular de verdade e no Safari.
 
 **Fica para depois:** troca de organização, cadastro, membros e convites, vínculos manuais e configuração das regras continuam só na API. O painel junta pedido, nota e pagamento no navegador, com várias consultas pequenas e só para os dez casos mais graves; se o volume crescer, isso vira um endpoint.
 
-**Antes de publicar:** decidir onde a API roda. O navegador precisa ver as telas e `/api` no mesmo endereço (um proxy ou uma regra de encaminhamento). Atrás de outro proxy, como o da Vercel, conferir se o limite de login por IP ainda enxerga o endereço do visitante e se arquivos de 10 MB passam.
+**Demonstração sem servidor (decidido em 21/12/2026):** só as telas vão para a Vercel, com o que a API respondeu aos arquivos de `samples/`. A página avisa que não tem servidor. O visitante só consulta e baixa planilhas; enviar arquivos e conferir de novo continuam só na versão local. Os 43 testes das telas passam, e o build foi conferido no navegador com os cabeçalhos do `vercel.json`: nenhuma chamada à rede para a API.
+
+**Se a API for para um servidor:** o navegador precisa ver as telas e `/api` no mesmo endereço (um proxy ou uma regra de encaminhamento). Atrás de outro proxy, como o da Vercel, conferir se o limite de login por IP ainda enxerga o endereço do visitante e se arquivos de 10 MB passam.
 
 ## Pós-MVP (priorizar com usuários reais)
 

@@ -1,9 +1,28 @@
 # Operação
 
-Como publicar, copiar, restaurar e apagar. O destino atual é uma **demonstração pública, só com dados
-inventados**.
+Como publicar, copiar, restaurar e apagar.
 
-## 1. Publicar
+A demonstração pública usa **só as telas, na Vercel**, com respostas gravadas da API (seção 0). As outras
+seções valem para a API num servidor: foram ensaiadas localmente e nunca publicadas.
+
+## 0. Demonstração na Vercel
+
+Na Vercel, importe o repositório e escolha `web` como *Root Directory*. O resto vem do `web/vercel.json`,
+e não há variável nem segredo para configurar. Cada push na `main` publica de novo.
+
+As respostas ficam em `web/src/demo/recorded.json`. Para gravar outra vez, por exemplo depois de mudar uma
+regra ou uma resposta da API, com a aplicação local no ar:
+
+```bash
+DEMO_OWNER_EMAIL=gravacao@exemplo.com.br bash samples/demo.sh
+cd web
+DEMO_EMAIL=gravacao@exemplo.com.br DEMO_PASSWORD=uma-senha-de-demonstracao node demo/record.mjs
+npm test && npm run build:demo
+```
+
+O e-mail precisa ser novo a cada gravação, porque o script cadastra uma organização.
+
+## 1. Publicar a API num servidor
 
 Você precisa de um servidor Linux com Docker (4 GB de memória; o antivírus sozinho usa perto de 2 GB) e
 de um domínio apontando para ele, com as portas 80 e 443 abertas.

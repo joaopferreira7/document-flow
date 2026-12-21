@@ -8,7 +8,7 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 ## Estado atual
 
-**MVP completo (Fases 0 a 7) e endurecimento quase fechado (Fase 8). Telas prontas para rodar localmente (Fase 9).** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. Há Row-Level Security, antivírus, teste de carga, backup com restauração e a configuração de produção com HTTPS. As telas em React ([web/](web)) cobrem o painel, as divergências e os documentos. Falta publicar. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
+**MVP completo (Fases 0 a 7) e endurecimento (Fase 8) completos. Telas prontas (Fase 9), faltando publicar a demonstração.** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. Há Row-Level Security, antivírus, teste de carga, backup com restauração e a configuração de produção com HTTPS. As telas em React ([web/](web)) cobrem o painel, as divergências e os documentos. A demonstração pública será só das telas, com respostas gravadas da API, sem servidor. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Demonstração
 
@@ -48,6 +48,8 @@ npm run dev
 ```
 
 Abra `http://localhost:5173` e entre com o e-mail que o script mostrou e a senha padrão dele (`uma-senha-de-demonstracao`). O botão "Abrir a demonstração" só aparece com a conta de visitante configurada em `web/.env.local` (modelo em [web/.env.example](web/.env.example)).
+
+Para ver a versão que funciona sem a API, com respostas gravadas: `npm run build:demo && npx vite preview`. Ela é só de leitura, e [docs/OPERATIONS.md](docs/OPERATIONS.md) explica como publicar e regravar.
 
 ## Arquitetura
 
