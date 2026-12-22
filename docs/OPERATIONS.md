@@ -10,6 +10,13 @@ seções valem para a API num servidor: foram ensaiadas localmente e nunca publi
 No ar em <https://document-flow-three.vercel.app>. Para refazer do zero: na Vercel, importe o repositório e escolha `web` como *Root Directory*. O resto vem do `web/vercel.json`,
 e não há variável nem segredo para configurar. Cada push na `main` publica de novo.
 
+O site tem duas partes: a página de apresentação (`landing/site`) na raiz e as telas em `/app/`. O `npm run build:demo`
+junta as duas em `web/dist`. A página está fora do *Root Directory*, então a opção da Vercel que inclui arquivos
+de fora dele precisa ficar ligada (é o padrão).
+
+A animação da abertura são imagens feitas no Blender. Para refazer, com Blender 5, FFmpeg, Chrome e uma placa NVIDIA:
+`bash landing/film/render.sh <pasta de trabalho>`. `preview.sh`, na mesma pasta, faz uma prova rápida.
+
 As respostas ficam em `web/src/demo/recorded.json`. Para gravar outra vez, por exemplo depois de mudar uma
 regra ou uma resposta da API, com a aplicação local no ar:
 

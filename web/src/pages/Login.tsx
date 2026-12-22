@@ -4,10 +4,8 @@ import { login } from '../api/client'
 import { useTitle } from '../title'
 
 const DEMO = { email: import.meta.env.VITE_DEMO_EMAIL ?? '', password: import.meta.env.VITE_DEMO_PASSWORD ?? '' }
-const SOURCE = 'https://github.com/joaopferreira7/document-flow'
 
 export function Login() {
-  const recorded = import.meta.env.VITE_RECORDED === 'true'
   useTitle('Entrar')
   const enter = useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) => login(email, password),
@@ -25,24 +23,20 @@ export function Login() {
         <span className="logo">DocumentFlow</span>
         <div className="login-box">
           <h1>Conferência de notas, pedidos e pagamentos</h1>
-          {(recorded || (DEMO.email && DEMO.password)) && (
+          {DEMO.email && DEMO.password && (
             <div className="demo">
               <button type="button" className="primary" disabled={enter.isPending} onClick={() => enter.mutate(DEMO)}>
                 Abrir a demonstração
               </button>
               <p className="small">Somente leitura, com dados inventados.</p>
-              {recorded && <p className="small">Esta página não tem servidor: ela mostra respostas gravadas da API. O <a href={SOURCE}>código da API</a> está no GitHub.</p>}
             </div>
           )}
-          {recorded && enter.error && <p className="error" role="alert">{enter.error.message}</p>}
-          {!recorded && (
-            <form aria-label="Entrar com a sua conta" onSubmit={submit}>
-              <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
-              <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>
-              {enter.error && <p className="error" role="alert">{enter.error.message}</p>}
-              <button type="submit" disabled={enter.isPending}>{enter.isPending ? 'Entrando…' : 'Entrar'}</button>
-            </form>
-          )}
+          <form aria-label="Entrar com a sua conta" onSubmit={submit}>
+            <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
+            <label>Senha<input name="password" type="password" autoComplete="current-password" required /></label>
+            {enter.error && <p className="error" role="alert">{enter.error.message}</p>}
+            <button type="submit" disabled={enter.isPending}>{enter.isPending ? 'Entrando…' : 'Entrar'}</button>
+          </form>
         </div>
         <span className="small">Projeto de portfólio</span>
       </div>

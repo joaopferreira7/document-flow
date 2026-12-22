@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:demo": "tsc --noEmit && vite build --mode demo",
+    "build:demo": "tsc --noEmit && node demo/site.mjs && vite build --mode demo",
     "lint": "oxlint --deny-warnings src",
     "test": "vitest run --reporter=dot"
   },

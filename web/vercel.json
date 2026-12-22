@@ -3,8 +3,13 @@
   "framework": "vite",
   "buildCommand": "npm run build:demo",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
+  "redirects": [{ "source": "/:page(divergencias|documentos)", "destination": "/app/:page", "permanent": false }],
+  "rewrites": [
+    { "source": "/app", "destination": "/app/index.html" },
+    { "source": "/app/((?!assets/).*)", "destination": "/app/index.html" }
+  ],
   "headers": [
+    { "source": "/assets/film/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
     {
       "source": "/(.*)",
       "headers": [

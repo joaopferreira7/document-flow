@@ -6,7 +6,9 @@ Back-end que confere nota fiscal, pedido de compra e pagamento e aponta o que n�
 
 Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fases com critério de pronto.
 
-**[Abrir a demonstração](https://document-flow-three.vercel.app)**: as telas com dados inventados, sem cadastro. Ela não tem servidor; mostra respostas gravadas da API.
+[![Pedido, nota fiscal e pagamento sobre a mesa, com o preço errado circulado e o carimbo "não confere"](landing/site/assets/og.jpg)](https://document-flow-three.vercel.app)
+
+**[Conhecer o projeto](https://document-flow-three.vercel.app)** e **[abrir a demonstração](https://document-flow-three.vercel.app/app/)**: as telas com dados inventados, sem cadastro. Ela não tem servidor; mostra respostas gravadas da API.
 
 **[Ver o vídeo de 27 segundos](landing/site/assets/documentflow.mp4)**: uma nota de R$ 1.000,00 com R$ 1.500,00 pagos, do arquivo à divergência.
 
@@ -53,7 +55,7 @@ npm run dev
 
 Abra `http://localhost:5173` e entre com o e-mail que o script mostrou e a senha padrão dele (`uma-senha-de-demonstracao`). O botão "Abrir a demonstração" só aparece com a conta de visitante configurada em `web/.env.local` (modelo em [web/.env.example](web/.env.example)).
 
-Para ver a versão que funciona sem a API, com respostas gravadas: `npm run build:demo && npx vite preview`. Ela é só de leitura, e [docs/OPERATIONS.md](docs/OPERATIONS.md) explica como publicar e regravar.
+Para ver a versão que funciona sem a API, com respostas gravadas: `npm run build:demo && npx vite preview`. A página de apresentação abre na raiz e as telas, em `/app/`. Ela é só de leitura, e [docs/OPERATIONS.md](docs/OPERATIONS.md) explica como publicar e regravar.
 
 ## Arquitetura
 

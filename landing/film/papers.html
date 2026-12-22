@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8">
+<!-- Os papéis e a tinta do carimbo do filme da página. Abra com #pedido, #nota, #pagamento ou #carimbo. -->
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2);font-weight:100 900;font-stretch:62% 125%}
+*{box-sizing:border-box;margin:0}
+body{width:1600px;height:2000px;font:500 50px/1.2 Archivo;color:#1b1d5c;font-variant-numeric:tabular-nums;overflow:hidden}
+section{display:none;position:absolute;inset:0;padding:90px 96px}
+section:target{display:block}
+#pedido{background:#ffd23f}#nota{background:#fbfaf6}#pagamento{background:#ff9fb6}
+header{height:330px;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:7px solid}
+h1{font-size:150px;font-weight:820;font-stretch:112%;line-height:.92;letter-spacing:-.03em}
+header p{text-align:right;font-size:46px}header b{display:block;font-size:66px;font-weight:750}
+.who{height:200px;display:flex;gap:70px;padding-top:32px;font-size:42px;border-bottom:3px solid}.who div{flex:1}.who b{display:block;font-weight:700;font-size:46px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{height:90px;text-align:right;font-size:38px;font-weight:500}th:first-child,td:first-child{text-align:left;width:46%}
+td{height:190px;border-top:3px solid;text-align:right;font-size:56px;font-weight:600}td:first-child{font-size:48px;padding-right:20px}
+td.big{font-size:88px;font-weight:800;font-stretch:90%;letter-spacing:-.02em}
+.total{position:absolute;left:96px;right:96px;bottom:360px;display:flex;justify-content:space-between;align-items:baseline;border-top:7px solid;padding-top:26px;font-size:60px;font-weight:650}
+.total b{font-size:120px;font-weight:820;font-stretch:105%;letter-spacing:-.03em}
+footer{position:absolute;left:96px;right:96px;bottom:80px;display:flex;justify-content:space-between;align-items:flex-end;font-size:36px}
+.bars{width:760px;height:150px;background:repeating-linear-gradient(90deg,#1b1d5c 0 5px,#0000 5px 12px,#1b1d5c 12px 23px,#0000 23px 28px,#1b1d5c 28px 32px,#0000 32px 47px)}
+.sign{width:640px;border-top:3px solid;padding-top:12px}
+#carimbo:target{display:grid;place-items:center;width:1600px;height:600px;padding:0;background:#0000}
+#carimbo div{color:#c80a16;border:30px solid;border-radius:34px;padding:56px 60px 62px;white-space:nowrap;font-size:208px;font-weight:880;font-stretch:80%;line-height:.85;letter-spacing:-.01em;filter:url(#worn)}
+</style>
+<svg width="0" height="0" style="position:absolute"><filter id="worn" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".011 .02" numOctaves="5" seed="8" result="n"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 9 0 0 -2.1" result="m"/><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="3" result="g"/><feColorMatrix in="g" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 7 0 -1.3" result="h"/><feComposite in="SourceGraphic" in2="m" operator="in" result="a"/><feComposite in="a" in2="h" operator="in"/></filter></svg>
+<section id="pedido"><header><h1>Pedido de<br>compra</h1><p>Número<b>PC-2026-0042</b>01/09/2026</p></header>
+<div class="who"><div>Comprador<b>Empresa Exemplo Ltda</b></div><div>Fornecedor<b>Fornecedor Exemplo Ltda</b></div></div>
+<table><tr><th>Item<th>Quant.<th style="width:22%">Preço<tr><td>Parafuso sextavado<br>M8 x 40 mm<td>1.000<td class="big">0,30<tr><td>Luva de proteção<br>nitrílica G<td>50<td class="big">12,90</table>
+<div class="total">Total combinado<b>R$ 945,00</b></div><footer><div class="sign">Aprovado por</div><span>1ª via</span></footer></section>
+<section id="nota"><header><h1>Nota<br>fiscal</h1><p>Número<b>1042</b>10/09/2026</p></header>
+<div class="who"><div>Emitente<b>Fornecedor Exemplo Ltda</b></div><div>Pedido<b>PC-2026-0042</b></div></div>
+<table><tr><th>Item<th>Quant.<th style="width:22%">Preço<tr><td>Parafuso sextavado<br>M8 x 40 mm<td>1.000<td class="big">0,35<tr><td>Luva de proteção<br>nitrílica G<td>50<td class="big">12,90</table>
+<div class="total">Total da nota<b>R$ 1.000,00</b></div><footer><div class="bars"></div><span>Documento inventado</span></footer></section>
+<section id="pagamento"><header><h1>Paga-<br>mentos</h1><p>Nota<b>1042</b>3 lançamentos</p></header>
+<div class="who"><div>Pagador<b>Empresa Exemplo Ltda</b></div><div>Favorecido<b>Fornecedor Exemplo Ltda</b></div></div>
+<table><tr><th>Lançamento<th>Data<th style="width:30%">Valor<tr><td>PAG-2026-101<td>10/10<td class="big">500,00<tr><td>PAG-2026-102<td>10/11<td class="big">500,00<tr><td>PAG-2026-103<td>10/11<td class="big">500,00</table>
+<div class="total" style="bottom:240px">Total pago<b>R$ 1.500,00</b></div><footer><span>Comprovante</span><span>3ª via</span></footer></section>
+<section id="carimbo"><div>NÃO CONFERE</div></section>
