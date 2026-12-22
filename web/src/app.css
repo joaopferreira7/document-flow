@@ -145,13 +145,18 @@ td.wrong { font-weight: 600; }
   box-shadow: inset -1px 0 0 var(--line);
   font-weight: 400;
   text-align: left;
-  transition: background-color 0.15s, opacity 0.18s;
+  interpolate-size: allow-keywords;
+  transition: background-color 0.15s, opacity 0.18s, height 0.18s ease-out, padding 0.18s ease-out;
 }
 .split-list > button:hover:enabled { background: #e9ebef; }
 .split-list > button:active:enabled { transform: none; }
 .split-list > button:focus-visible { outline-offset: -2px; }
 .split-list > button[aria-pressed='true'] { background: #fff; box-shadow: none; }
+/* a decidida fecha e as de baixo sobem; sem suporte a interpolate-size, só esmaece */
 .split-list > button.leaving { opacity: 0; }
+@supports (interpolate-size: allow-keywords) {
+  .split-list > button.leaving { height: 0; padding-block: 0; border-bottom-width: 0; overflow: hidden; }
+}
 .split-list > button.more { align-items: center; font-weight: 600; }
 .split-list button > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
 .split-list strong { font-weight: 600; }
@@ -165,6 +170,9 @@ td.wrong { font-weight: 600; }
 .impact { font-size: 18px; font-weight: 600; color: var(--red); }
 .compare { table-layout: fixed; }
 .compare thead th:first-child { width: 30%; }
+/* ao abrir, o valor errado acende por um instante: é para lá que se olha */
+.compare .wrong { animation: point 0.9s ease-out; }
+@keyframes point { from { background: rgb(179 38 30 / 0.16); } }
 .compare tbody th { padding-right: 8px; font-size: 14px; color: var(--muted); }
 .dismiss { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
 .events { padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
