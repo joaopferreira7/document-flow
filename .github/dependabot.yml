@@ -18,3 +18,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # o projeto usa Java 21; trocar de versão é decisão à parte
+      - dependency-name: eclipse-temurin
+        update-types: ['version-update:semver-major']
