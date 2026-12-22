@@ -8,6 +8,8 @@ Projeto pessoal de portfólio, em Java 21 e Spring Boot 4.2, construído em fase
 
 **[Abrir a demonstração](https://document-flow-three.vercel.app)**: as telas com dados inventados, sem cadastro. Ela não tem servidor; mostra respostas gravadas da API.
 
+**[Ver o vídeo de 27 segundos](landing/site/assets/documentflow.mp4)**: uma nota de R$ 1.000,00 com R$ 1.500,00 pagos, do arquivo à divergência.
+
 ## Estado atual
 
 **MVP (Fases 0 a 7), endurecimento (Fase 8) e telas (Fase 9) concluídos.** O XML de uma NF-e vira nota, itens, parcelas e fornecedor; pedidos de compra e pagamentos entram por CSV; o DANFE em PDF é ligado à nota pela chave de acesso; o sistema vincula tudo, 18 regras apontam o que não bate, com o valor esperado e o encontrado, e o resultado sai como resumo ou planilha. Há Row-Level Security, antivírus, teste de carga, backup com restauração e a configuração de produção com HTTPS. As telas em React ([web/](web)) cobrem o painel, as divergências e os documentos. A API roda localmente e não está publicada num servidor. Detalhes em [docs/ROADMAP.md](docs/ROADMAP.md).
