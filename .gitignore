@@ -38,3 +38,8 @@ web/node_modules/
 web/dist/
 web/.env.local
 web/.env.*.local
+
+# vídeo: prévias e cache do HyperFrames
+landing/video/.hyperframes/
+landing/video/renders/
+landing/video/abertura/*.html

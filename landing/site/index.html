@@ -166,6 +166,10 @@ h2{margin:0;font:600 clamp(32px,3.9vw,56px)/1.06 var(--display);letter-spacing:-
 @keyframes pulse{50%{opacity:1}}
 @media (max-width:820px){.trio{grid-template-columns:1fr}.trio-lines{display:none}}
 
+/* vídeo */
+.film{margin-top:56px;max-width:1080px}
+.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid var(--line-strong);border-radius:18px;background:var(--canvas)}
+
 /* como funciona */
 .steps{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin:64px 0 0;padding:0;list-style:none;max-width:1180px}
 .steps::before{content:"";position:absolute;left:28px;right:28px;top:27px;height:1px;background:var(--line)}
@@ -355,6 +359,17 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
       <article class="card r" style="--i:3"><span class="tag">01</span><h3>Pedido</h3><p>O que a empresa aprovou comprar.</p></article>
       <article class="card r" style="--i:4"><span class="tag">02</span><h3>Nota fiscal</h3><p>O que o fornecedor cobrou.</p></article>
       <article class="card r" style="--i:5"><span class="tag">03</span><h3>Pagamento</h3><p>O que saiu do caixa.</p></article>
+    </div>
+  </section>
+
+  <section class="s" id="video" data-reveal>
+    <span class="label r">EM 27 SEGUNDOS</span>
+    <h2 class="r" style="--i:1">A nota era de R$&nbsp;1.000,00. Pagaram R$&nbsp;1.500,00.</h2>
+    <div class="film r" style="--i:2">
+      <video controls playsinline preload="none" poster="assets/video-capa.jpg" width="1920" height="1080" aria-label="Vídeo: o DocumentFlow compara pedido, nota e pagamentos e mostra as quatro divergências de um exemplo com dados inventados">
+        <source src="assets/documentflow.mp4" type="video/mp4">
+        <a href="assets/documentflow.mp4">Baixar o vídeo</a>
+      </video>
     </div>
   </section>
 
