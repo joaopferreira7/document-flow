@@ -1,6 +1,6 @@
 """Filme da página: três papéis caem na mesa, a câmera acha o preço errado e o carimbo bate.
 
-blender -b --python scene.py -- <pasta das texturas> <pasta de saída> <wide|tall> <quadros: 0-173, 0,40,90 ou 999> <amostras> <escala %>
+blender -b --python scene.py -- <pasta das texturas> <pasta de saída> <wide|tall|video> <quadros: 0-173, 0,40,90 ou 999> <amostras> <escala %>
 Tudo é calculado por quadro, sem keyframes: a página controla o tempo pela rolagem.
 """
 import math, sys, os
@@ -144,15 +144,19 @@ def decal(name, w, h, img):
 ink = decal('tinta', SW * 1.02, SW * 1.02 * 700 / 1600, f'{TEX}/carimbo.png')
 
 # ---------- lápis vermelho em volta do preço
-curve = bpy.data.curves.new('lapis', 'CURVE'); curve.dimensions = '3D'; curve.bevel_depth = .027; curve.bevel_resolution = 3
-sp = curve.splines.new('POLY'); N = 150; sp.points.add(N)
-for i in range(N + 1):
-    t = i / N; a = 2.35 + t * 2 * math.pi * 1.17
-    r = 1 + .07 * math.sin(a * 1.5 + .6) + .09 * (t - .5)
-    sp.points[i].co = (.5 * r * math.cos(a), .31 * r * math.sin(a) + .02 * math.sin(3 * a), 0, 1)
-    sp.points[i].radius = .55 + .6 * math.sin(math.pi * min(1, t * 1.05)) ** .5 + .05 * math.sin(i * 1.7)
-curve.materials.append(material('lapis', srgb('#e0161f'), .8))
-pencil = bpy.data.objects.new('lapis', curve); scene.collection.objects.link(pencil); pencil.scale = (1, 1, .12)
+def ring(w, h):
+    curve = bpy.data.curves.new('lapis', 'CURVE'); curve.dimensions = '3D'; curve.bevel_depth = .027; curve.bevel_resolution = 3
+    sp = curve.splines.new('POLY'); N = 150; sp.points.add(N)
+    for i in range(N + 1):
+        t = i / N; a = 2.35 + t * 2 * math.pi * 1.17
+        r = 1 + .07 * math.sin(a * 1.5 + .6) + .09 * (t - .5)
+        sp.points[i].co = (w * r * math.cos(a), h * r * math.sin(a) + .02 * math.sin(3 * a), 0, 1)
+        sp.points[i].radius = .55 + .6 * math.sin(math.pi * min(1, t * 1.05)) ** .5 + .05 * math.sin(i * 1.7)
+    curve.materials.append(RED)
+    o = bpy.data.objects.new('lapis', curve); scene.collection.objects.link(o); o.scale = (1, 1, .12); return o
+def trace(o, t): o.data.bevel_factor_end = max(smooth(t), .001); o.hide_render = t <= 0
+RED = material('lapis', srgb('#e0161f'), .8)
+pencil = ring(.5, .31)
 
 # ---------- câmera
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam
@@ -189,6 +193,7 @@ def closing():
     fan = {'pagamento': ((-1.1, .5, .02), .22), 'pedido': ((.1, .1, .12), .05), 'nota': ((1.5, -.35, .22), -.13)}
     for i, (name, (pos, turn)) in enumerate(fan.items()): shape(name, pos, (0, 0, turn), .012, .5, i * 7.3)
     pencil.hide_render = ink.hide_render = True
+    for c in stamp.children: c.hide_render = False
     stamp.location = (1.5, -.9, .32) if not TALL else (1.5, -1.2, .32); stamp.rotation_euler = (0, 0, -.5)
     aim(*((.2, 2.3, .4, 17, 50, 16, 0) if TALL else (-3.0, .3, .6, 17.5, 52, 16, 0)))
 
@@ -218,7 +223,7 @@ def pose(f):
 
     nx, ny, nz = REST['nota']
     pencil.location = (nx + PRICE[0] + .06, ny + PRICE[1] - .01, nz + .035)
-    draw = smooth(span(f, 88, 102)); curve.bevel_factor_end = max(draw, .001); pencil.hide_render = f < 88
+    draw = span(f, 88, 102); trace(pencil, draw)
 
     # entra pelo alto, para um instante, bate, segura e sai
     wait = smooth(span(f, 106, 115)); hit = span(f, 117, HIT) ** 2.4; away = smooth(span(f, 125, 144))
@@ -231,9 +236,27 @@ def pose(f):
 
     c = list(keyed(f, CAM))
     if HIT <= f < HIT + 6:   # a mesa treme com a batida
-        k = (1 - (f - HIT) / 6) ** 2 * .13; s = f - HIT
+        k = (1 - (f - HIT) / 6) ** 2 * .13; s = int(f - HIT)
         c[0] += k * (1, -.8, .5, -.3, .2, 0)[s]; c[1] += k * (-1, .7, -.4, .3, -.1, 0)[s]; c[6] += k * (4, -3, 2, -1, 0, 0)[s]
     aim(*c)
+
+# ---------- vídeo (landing/video): os mesmos papéis, com o tempo da trilha, a 30 quadros por segundo
+if SHAPE == 'video':
+    TWICE, PAID = ring(.6, .56), ring(1.16, .37)
+    WIDE = keyed(74, CAM); CLOSE = (3.15, -.35, 0, 12.4, 8, 0, -1); CLOSER = (3.2, -.38, 0, 11.7, 7, 0, -1)
+    PLAY = [(0, -24), (24, 0), (34, 26), (82, 74), (575, 74), (576, 112), (586, 115.5), (597, 117), (601, 121), (629, 149), (665, 149)]
+    def pose_video(v):
+        if v >= 666:
+            closing(); TWICE.hide_render = PAID.hide_render = True
+            back = 1.14 - .14 * (1 - (1 - span(v, 666, 706)) ** 3); return aim(-1.5 - 1.5, .3, .6, 17.5 * back, 52, 16, 0)
+        a, b = next((a, b) for a, b in zip(PLAY, PLAY[1:]) if v <= b[0])
+        pose(lerp(a[1], b[1], span(v, a[0], b[0])) if v not in (601,) else 121)
+        x, y, z = REST['pagamento']
+        TWICE.location = (x + 1.43, y - .19, z + .06); PAID.location = (x + .93, y - 1.7, z + .085)
+        if v < 576:
+            trace(pencil, span(v, 246, 258)); trace(TWICE, span(v, 266, 278)); trace(PAID, span(v, 285, 299))
+            if v > 184: aim(*(mix(WIDE, CLOSE, smooth(span(v, 184, 222))) if v <= 222 else mix(CLOSE, CLOSER, span(v, 222, 352))))
+        else: trace(TWICE, 1); trace(PAID, 1)
 
 # ---------- render
 scene.render.engine = 'CYCLES'
@@ -242,13 +265,12 @@ prefs.compute_device_type = 'OPTIX'; prefs.get_devices()
 for d in prefs.devices: d.use = d.type == 'OPTIX'
 cy = scene.cycles; cy.device = 'GPU'; cy.samples = int(SAMPLES); cy.use_denoising = True; cy.denoiser = 'OPTIX'
 cy.max_bounces = 6; cy.use_adaptive_sampling = True; cy.seed = 1
-r = scene.render; r.resolution_x, r.resolution_y = (900, 1600) if TALL else (1600, 900); r.resolution_percentage = int(SCALE)
+r = scene.render; r.resolution_x, r.resolution_y = {'tall': (900, 1600), 'wide': (1600, 900), 'video': (1920, 1080)}[SHAPE]; r.resolution_percentage = int(SCALE)
 r.use_persistent_data = True; r.image_settings.file_format = 'PNG'
 scene.view_settings.view_transform = 'Khronos PBR Neutral'
 os.makedirs(OUT, exist_ok=True)
 # o arquivo 000 é o primeiro quadro da entrada
-if '-' in FRAMES: a, b = map(int, FRAMES.split('-')); frames = range(a, b + 1)
-else: frames = [int(n) for n in FRAMES.split(',')]
+frames = [n for part in FRAMES.split(',') for n in range(int(part.split('-')[0]), int(part.split('-')[-1]) + 1)]
 for f in frames:
-    pose(f if f == END else f - INTRO); bpy.context.view_layer.update()
+    pose_video(f) if SHAPE == 'video' else pose(f if f == END else f - INTRO); bpy.context.view_layer.update()
     r.filepath = f'{OUT}/{f:03d}.png'; bpy.ops.render.render(write_still=True); print('QUADRO', f, flush=True)

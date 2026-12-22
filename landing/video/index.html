@@ -6,53 +6,39 @@
 <meta name="viewport" content="width=1920, height=1080">
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
 <style>
-@font-face{font-family:'Geist';src:url('assets/fonts/geist-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
-@font-face{font-family:'Geist Mono';src:url('assets/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
-@font-face{font-family:'Archivo Variable';src:url('assets/fonts/archivo-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
-:root{--canvas:#0A1A3D;--panel:#12295E;--panel-2:#173371;--accent:#FFB13D;--glass:#6CCBFF;--rule:#25427F;--soft:#A9BDE6;--light:#F2F6FF}
+@font-face{font-family:'Archivo Variable';src:url('assets/fonts/archivo.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%}
 *{box-sizing:border-box}
-html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--canvas)}
-#root{position:relative;width:1920px;height:1080px;overflow:hidden;color:var(--light);font-family:'Geist',sans-serif;background:radial-gradient(60% 60% at 72% 18%,#17388A 0%,transparent 70%),var(--canvas)}
-.scene{position:absolute;inset:0}
-.w{display:inline-block}
-.tag{font:400 26px/1.2 'Geist Mono',monospace;color:var(--glass)}
-.big{margin:0;font-weight:700;font-size:136px;line-height:1.06;letter-spacing:-.045em}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#2f55f2}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;color:#fff;font-family:'Archivo Variable',sans-serif;background:#2f55f2}
+.scene,.shot,.shot video{position:absolute;inset:0;width:1920px;height:1080px}
+.big{margin:0;font-weight:800;font-stretch:118%;letter-spacing:-.025em;line-height:1.04}
+.mask{display:block;overflow:hidden;padding-bottom:.14em;margin-bottom:-.14em}
+.mask>span{display:block}
 
-/* 0. a nota em 3D: quadros feitos no Blender, com fundo transparente */
-#opening{position:absolute;inset:0;width:1920px;height:1080px}
+/* 1. o problema, no espaço que a câmera deixa acima dos papéis */
+#hook .big{position:absolute;left:0;right:0;text-align:center;font-size:104px}
+#hook .first{top:58px}
+#hook .second{top:186px}
+#hook .second span{display:inline-block;padding:.04em .22em .09em;background:#ffd23f;color:#1b1d5c}
 
-/* 1. o problema */
-#hook .in{position:absolute;left:150px;top:350px}
-#hook .second{margin-top:34px}
-#hook .total i{font-style:normal}
-#hook .paid{color:var(--accent)}
-#hook .tag{position:absolute;left:156px;bottom:110px;color:var(--soft)}
+/* legendas, como na página */
+.note{position:absolute;left:80px;bottom:64px;padding:.5em .62em .56em;background:#1b1d5c;font-size:62px}
 
-/* 2. os três documentos */
-#docs h2{position:absolute;left:150px;top:110px;margin:0;font-weight:600;font-size:76px;line-height:1.1;letter-spacing:-.035em}
-.doc{position:absolute;top:350px;width:500px;height:500px;padding:36px 38px;border:2px solid var(--rule);border-radius:22px;background:linear-gradient(180deg,var(--panel-2),var(--panel))}
-.doc b{display:block;font-weight:600;font-size:40px;letter-spacing:-.02em}
-.doc i{display:block;margin-top:6px;font:400 26px/1.3 'Geist Mono',monospace;color:var(--soft)}
-.doc p{display:flex;justify-content:space-between;align-items:center;height:76px;margin:0;border-top:1px solid var(--rule);font-size:30px}
-.doc p:first-of-type{margin-top:26px}
-.doc p span:first-child{color:var(--soft)}
-.doc p span:last-child{font-family:'Geist Mono',monospace;font-weight:500}
-#doc-order{left:150px}#doc-invoice{left:710px}#doc-paid{left:1270px}
-#scan{position:absolute;left:150px;top:0;width:1620px;height:76px;border-radius:10px;background:linear-gradient(90deg,transparent,rgba(108,203,255,.3) 12%,rgba(108,203,255,.3) 88%,transparent)}
-#docs .result{position:absolute;left:150px;top:910px;font-size:44px;font-weight:500;letter-spacing:-.02em}
-#docs .result em{font-style:normal;color:var(--accent)}
+#caption .note{bottom:36px}
 
-/* 3. o produto: marcação e estilos copiados de web/ */
-#app .window{position:absolute;inset:0;background:#fff}
+/* 2. o produto: marcação e estilos de web/ */
+#app .window{position:absolute;inset:0;background:#fff;overflow:hidden}
 #app .camera{position:absolute;inset:0;transform-origin:0 0}
 .page{position:absolute;left:0;top:0;width:1280px;height:720px;zoom:1.5;background:#fff}
 .app {
 & {
-  --ink: #10182b;
-  --muted: #566076;
-  --line: #c9ced8;
-  --grey: #f3f4f6;
-  --red: #b3261e;
+  --blue: #2f55f2;
+  --yellow: #ffd23f;
+  --ink: #1b1d5c;
+  --muted: #565a80;
+  --line: #c8cde4;
+  --grey: #eef1ff;
+  --red: #c80a16;
   color: var(--ink);
   background: #fff;
   font: 400 16px/1.45 'Archivo Variable', Arial, sans-serif;
@@ -60,8 +46,8 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--c
 }
 h1, h2, p, dl, dd, ul, ol { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
-h1 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
-h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
+h1 { font-size: clamp(30px, 3.2vw, 42px); line-height: 1.08; font-weight: 800; font-stretch: 116%; letter-spacing: -0.02em; }
+h2 { font-size: 20px; line-height: 1.25; font-weight: 750; font-stretch: 108%; letter-spacing: -0.01em; }
 a { color: inherit; text-underline-offset: 2px; }
 a:hover { color: var(--red); }
 button, input, select, textarea, summary { font: inherit; color: inherit; }
@@ -77,10 +63,10 @@ button, summary {
   cursor: pointer;
 }
 button:hover:enabled, summary:hover { background: var(--grey); }
-button:active:enabled { }
+button:active:enabled { transform: scale(0.98); }
 button:disabled { opacity: 0.55; cursor: default; }
-button.primary { background: var(--ink); color: #fff; }
-button.primary:hover:enabled { background: #26314b; }
+button.primary { border-color: var(--blue); background: var(--blue); color: #fff; }
+button.primary:hover:enabled { background: #1f41cf; }
 button.link {
   min-height: 0;
   padding: 0;
@@ -109,10 +95,11 @@ input:focus, textarea:focus { outline: none; box-shadow: 0 0 0 1px var(--ink); }
 .alert { color: var(--red); }
 .wrong { color: var(--red); font-weight: 600; }
 .error { color: var(--red); }
-.logo { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
-.top { border-bottom: 1px solid var(--ink); }
+.logo { font-size: 21px; font-weight: 800; font-stretch: 112%; letter-spacing: -0.02em; }
+.top { background: var(--blue); color: #fff; }
+.top .error, .top .who, .top .who :is(a, button.link) { color: #fff; }
+.top .who :is(a, button.link):hover { color: var(--yellow); }
 .top-in { max-width: 1280px; margin: 0 auto; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 36px; }
-.top-error { max-width: 1280px; margin: 0 auto; padding: 0 24px 12px; }
 .top .logo { padding: 12px 0; }
 .top nav { display: flex; gap: 24px; flex-grow: 1; }
 .top nav a {
@@ -121,11 +108,11 @@ input:focus, textarea:focus { outline: none; box-shadow: 0 0 0 1px var(--ink); }
   min-height: 52px;
   border: 3px solid transparent;
   border-width: 3px 0;
-  color: var(--muted);
+  color: #fff;
   text-decoration: none;
 }
-.top nav a:hover { color: var(--ink); }
-.top nav a[aria-current] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.top nav a:hover { color: var(--yellow); }
+.top nav a[aria-current] { border-bottom-color: var(--yellow); color: #fff; font-weight: 700; }
 .who { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); }
 .who button.link { min-height: 44px; }
 main { max-width: 1280px; margin: 0 auto; padding: 32px 24px 56px; display: flex; flex-direction: column; gap: 32px; }
@@ -137,7 +124,7 @@ main > section { display: flex; flex-direction: column; gap: 12px; }
 .figures div { flex: 1 1 130px; padding: 10px 14px 12px 0; border-bottom: 1px solid var(--line); }
 .figures .wide { flex-grow: 2; }
 .figures dt { font-size: 14px; color: var(--muted); }
-.figures dd { font-size: 22px; line-height: 1.3; font-weight: 600; }
+.figures dd { font-size: 30px; line-height: 1.2; font-weight: 800; font-stretch: 110%; letter-spacing: -0.02em; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }
 thead th { padding: 8px 16px 8px 0; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--ink); }
@@ -163,16 +150,12 @@ td.wrong { font-weight: 600; }
   box-shadow: inset -1px 0 0 var(--line);
   font-weight: 400;
   text-align: left;
-  interpolate-size: allow-keywords;
 }
-.split-list > button:hover:enabled { background: #e9ebef; }
+.split-list > button:hover:enabled { background: #e2e7ff; }
 .split-list > button:active:enabled { transform: none; }
 .split-list > button:focus-visible { outline-offset: -2px; }
 .split-list > button[aria-pressed='true'] { background: #fff; box-shadow: none; }
 .split-list > button.leaving { opacity: 0; }
-@supports (interpolate-size: allow-keywords) {
-  .split-list > button.leaving { height: 0; padding-block: 0; border-bottom-width: 0; overflow: hidden; }
-}
 .split-list > button.more { align-items: center; font-weight: 600; }
 .split-list button > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
 .split-list strong { font-weight: 600; }
@@ -181,7 +164,7 @@ td.wrong { font-weight: 600; }
 .split-detail:focus { outline: none; }
 .detail { display: flex; flex-direction: column; gap: 20px; }
 .detail-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
-.detail h2 { font-size: 22px; }
+.detail h2 { font-size: 28px; font-weight: 800; font-stretch: 114%; }
 .detail p { max-width: 64ch; }
 .impact { font-size: 18px; font-weight: 600; color: var(--red); }
 .compare { table-layout: fixed; }
@@ -189,54 +172,37 @@ td.wrong { font-weight: 600; }
 .compare .wrong { }
 .compare tbody th { padding-right: 8px; font-size: 14px; color: var(--muted); }
 .events { padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
-  h1, h2, p { margin: 0; }
-  .swap { display: grid; }
-  .swap > * { grid-area: 1 / 1; }
+h1, h2, p { margin: 0; }
+.swap { display: grid; }
+.swap > * { grid-area: 1 / 1; }
 }
 #cursor{position:absolute;left:0;top:0;width:58px;height:58px}
 
-/* faixa que explica e depois vira o fundo */
-#band .fill{position:absolute;inset:0;background:radial-gradient(60% 60% at 72% 18%,#17388A 0%,transparent 70%),var(--canvas)}
-#caption .in{position:absolute;left:150px;right:150px;bottom:0;height:150px;display:flex;align-items:center;font-size:46px;font-weight:500;letter-spacing:-.02em}
-
-/* 4. a escala */
-#rules .n{position:absolute;left:142px;top:210px;font-weight:700;font-size:430px;line-height:1;letter-spacing:-.06em;color:var(--light)}
-#rules .t{position:absolute;left:156px;top:680px;margin:0;font-weight:600;font-size:76px;line-height:1.12;letter-spacing:-.035em}
-
-#rules .codes{position:absolute;left:1180px;top:126px;margin:0;padding:0;list-style:none;font:400 28px/46px 'Geist Mono',monospace;color:var(--soft)}
-
-/* 5. assinatura */
-#end .lock{position:absolute;left:0;right:0;top:236px;display:flex;align-items:center;justify-content:center;gap:34px;font-weight:600;font-size:118px;letter-spacing:-.04em}
-#end .lock svg{width:128px;height:128px}
-#end .mk{fill:none;stroke:var(--glass);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:100 120}
-#end .claim{position:absolute;left:0;right:0;top:436px;margin:0;text-align:center;font-weight:500;font-size:58px;letter-spacing:-.025em}
-#end .cta{position:absolute;left:50%;top:600px;width:920px;margin-left:-460px;padding:32px 0;border-radius:999px;background:var(--accent);color:#1F1400;text-align:center;font-weight:600;font-size:44px;letter-spacing:-.01em}
-#end .stack{position:absolute;left:0;right:0;top:812px;text-align:center;color:var(--soft)}
+/* 3. assinatura */
+#end .in{position:absolute;left:110px;top:300px;width:960px}
+#end .name{font-size:102px;white-space:nowrap}
+#end .claim{margin:26px 0 0;width:760px;font-size:46px;line-height:1.2;font-weight:500}
+#end .cta{display:inline-block;margin-top:44px;padding:24px 34px 26px;border-radius:7px;background:#ffd23f;color:#1b1d5c;font-weight:750;font-size:42px}
+#end .made{margin:34px 0 0;font-size:28px}
 </style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="27" data-width="1920" data-height="1080">
 
-  <video id="opening" class="clip" src="assets/abertura.webm" muted playsinline data-start="0" data-duration="3" data-track-index="3" data-layout-allow-occlusion style="z-index:0"></video>
+  <div class="shot" id="shot-papers" style="z-index:0"><video id="papers" class="clip" src="assets/papeis.mp4" muted playsinline data-start="0" data-duration="12" data-track-index="3" data-layout-allow-occlusion></video></div>
 
-  <div id="hook" class="clip scene" data-start="2.7" data-duration="3.7" data-track-index="0" style="z-index:1">
-    <div class="in">
-      <p class="big first"><span class="w">A</span> <span class="w">nota</span> <span class="w">era</span> <span class="w">de</span> <span class="w total">R$&nbsp;1.000,00<i>.</i></span></p>
-      <p class="big second"><span class="w">Pagaram</span> <span class="w paid">R$&nbsp;1.500,00.</span></p>
-    </div>
-    <div class="tag">Exemplo com dados inventados</div>
+  <div id="hook" class="clip scene" data-start="2.7" data-duration="3.8" data-track-index="0" style="z-index:1">
+    <p class="big first"><span class="mask"><span>A nota era de R$&nbsp;1.000,00.</span></span></p>
+    <p class="big second"><span>Pagaram R$&nbsp;1.500,00.</span></p>
   </div>
 
-  <div id="docs" class="clip scene" data-start="6" data-duration="6.2" data-track-index="1" style="z-index:2">
-    <h2><span class="w">Pedido,</span> <span class="w">nota</span> <span class="w">e</span> <span class="w">pagamento</span> <span class="w">não</span> <span class="w">concordam.</span></h2>
-    <div class="doc" id="doc-order"><b>Pedido</b><i>PC-2026-0042</i><p><span>Parafuso M8</span><span>1.000 un.</span></p><p><span>Preço unitário</span><span id="v-order-price">R$&nbsp;0,30</span></p><p><span>Outros itens</span><span>R$&nbsp;645,00</span></p><p><span>Total</span><span id="v-order-total">R$&nbsp;945,00</span></p></div>
-    <div class="doc" id="doc-invoice"><b>Nota fiscal</b><i>Nota 1042</i><p><span>Parafuso M8</span><span>1.000 un.</span></p><p><span>Preço unitário</span><span id="v-invoice-price">R$&nbsp;0,35</span></p><p><span>Outros itens</span><span>R$&nbsp;650,00</span></p><p><span>Total</span><span id="v-invoice-total">R$&nbsp;1.000,00</span></p></div>
-    <div class="doc" id="doc-paid"><b>Pagamentos</b><i>3 lançamentos</i><p><span>PAG-2026-101</span><span>R$&nbsp;500,00</span></p><p><span>PAG-2026-102</span><span>R$&nbsp;500,00</span></p><p><span>PAG-2026-103</span><span id="v-paid-dup">R$&nbsp;500,00</span></p><p><span>Total</span><span id="v-paid-total">R$&nbsp;1.500,00</span></p></div>
-    <div id="scan" data-layout-ignore></div>
-    <div class="result">O DocumentFlow lê, compara e <em>aponta o que não bate.</em></div>
+  <div id="reads" class="clip scene" data-start="7.2" data-duration="4.8" data-track-index="1" style="z-index:2">
+    <p class="big note">O DocumentFlow lê, compara<br>e aponta o que não bate.</p>
   </div>
 
-  <div id="app" class="clip scene" data-start="11.4" data-duration="8.8" data-track-index="0" style="z-index:3">
+  <div class="shot" id="shot-stamp" style="z-index:3"><video id="stamp" class="clip" src="assets/carimbo.mp4" muted playsinline data-start="19.2" data-duration="3.6" data-track-index="4" data-layout-allow-occlusion></video></div>
+
+  <div id="app" class="clip scene" data-start="11.4" data-duration="8.4" data-track-index="0" style="z-index:4">
     <div class="window" data-layout-allow-overflow>
       <div class="camera">
         <div class="page app" id="page-dash"><header class="top"><div class="top-in"><span class="logo">DocumentFlow</span><nav><a aria-current="page">Painel</a><a>Divergências</a><a>Documentos</a></nav><div class="who"><span>Comercial Exemplo</span><button type="button" class="link">Sair</button></div></div></header><main><div class="head"><h1>4 divergências abertas</h1><div class="actions"><span class="small">Última conferência: 21/12/2026, 18:41</span></div></div>
@@ -244,107 +210,78 @@ td.wrong { font-weight: 600; }
 <section><h2>Pedido, nota e pagamento</h2><table class="list"><thead><tr><th style="width:21%">Pedido</th><th style="width:21%">Nota</th><th style="width:21%">Pago</th><th>O que não confere</th></tr></thead><tbody><tr id="case-row"><th>R$&nbsp;945,00<small>PC-2026-0042</small></th><td>R$&nbsp;1.000,00<small>Nota 1042</small></td><td><span class="wrong">R$&nbsp;1.500,00</span><small>3 pagamentos</small></td><td><a href="#" id="case-link">4 divergências</a><small>Pagamentos acima da nota, pagamento em duplicidade, notas acima do pedido, preço acima do pedido</small></td></tr></tbody></table></section>
 <section><h2>Documentos com pendência</h2><table class="list"><thead><tr><th style="width:42%">Arquivo</th><th style="width:21%">Tipo</th><th>Pendência</th></tr></thead><tbody><tr><th>danfe-sem-xml.pdf</th><td>DANFE</td><td>Falta o XML da nota 1043</td></tr></tbody></table></section></main></div>
         <div class="page app" id="page-find"><header class="top"><div class="top-in"><span class="logo">DocumentFlow</span><nav><a>Painel</a><a aria-current="page">Divergências</a><a>Documentos</a></nav><div class="who"><span>Comercial Exemplo</span><button type="button" class="link">Sair</button></div></div></header><main><div class="head"><div class="head-title"><h1>Divergências</h1></div><div class="actions"><label class="small">Situação</label><select><option>Abertas</option></select><button type="button">Exportar CSV</button></div></div><div class="split"><div class="split-list"><button type="button" id="item-0"><span><strong>Pagamentos acima da nota</strong><small class="critical">Crítica</small></span><span class="small"><span>Nota 1042</span><span>R$&nbsp;500,00 a mais</span></span></button><button type="button" id="item-1"><span><strong>Pagamento em duplicidade</strong><small class="critical">Crítica</small></span><span class="small"><span>Nota 1042</span><span>2 de R$&nbsp;500,00</span></span></button><button type="button" id="item-2"><span><strong>Notas acima do pedido</strong><small>Alta</small></span><span class="small"><span>PC-2026-0042</span><span>R$&nbsp;50,00 a mais</span></span></button><button type="button" id="item-3"><span><strong>Preço acima do pedido</strong><small>Alta</small></span><span class="small"><span>Nota 1042, item 1</span><span>R$&nbsp;0,05 a mais por unidade</span></span></button></div><section class="split-detail"><div class="swap"><div class="detail" id="d-pago"><div><div class="detail-title"><h2>Pagamentos acima da nota</h2><span class="impact">R$&nbsp;500,00 a mais</span></div><p>Foram pagos R$&nbsp;500,00 a mais que o valor da nota.</p><p class="small">Fornecedor Exemplo Ltda, <span class="nowrap">12.345.678/0001-95</span></p></div><table class="compare"><thead><tr><th>Campo</th><th>Nota 1042</th><th>Pagamentos</th></tr></thead><tbody><tr><th>Parcelas</th><td>2 parcelas</td><td>—</td></tr><tr><th>Total</th><td>R$&nbsp;1.000,00</td><td class="wrong">R$&nbsp;1.500,00</td></tr></tbody></table><ol class="events"><li data-layout-allow-overlap data-layout-allow-occlusion>Aberta pela conferência em 21/12/2026, 18:41</li></ol></div><div class="detail" id="d-preco"><div><div class="detail-title"><h2>Preço acima do pedido</h2><span class="impact">R$&nbsp;50,00 a mais</span></div><p>A nota cobra R$&nbsp;0,35 por unidade; o pedido combinou R$&nbsp;0,30.</p><p class="small">Fornecedor Exemplo Ltda, <span class="nowrap">12.345.678/0001-95</span></p></div><table class="compare"><thead><tr><th>Campo</th><th>Pedido PC-2026-0042</th><th>Nota 1042</th></tr></thead><tbody><tr><th>Produto</th><td>Parafuso sextavado M8 x 40 mm</td><td>Parafuso sextavado M8 x 40 mm</td></tr><tr><th>Código</th><td>MP-001</td><td>PAR-M8</td></tr><tr><th>Quantidade</th><td>1.000 UN</td><td>1.000 UN</td></tr><tr><th>Preço unitário</th><td>R$&nbsp;0,30</td><td class="wrong">R$&nbsp;0,35</td></tr><tr><th>Total de 1.000 UN</th><td>R$&nbsp;300,00</td><td class="wrong">R$&nbsp;350,00</td></tr></tbody></table><ol class="events"><li data-layout-allow-overlap data-layout-allow-occlusion>Aberta pela conferência em 21/12/2026, 18:41</li></ol></div></div></section></div></main></div>
-        <svg id="cursor" viewBox="0 0 24 24" data-layout-ignore><path d="M4 2l15.5 11.2-7 1.1 4 7.3-3 1.6-4-7.4L4 20.6z" fill="#10182b" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <svg id="cursor" viewBox="0 0 24 24" data-layout-ignore><path d="M4 2l15.5 11.2-7 1.1 4 7.3-3 1.6-4-7.4L4 20.6z" fill="#1b1d5c" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
       </div>
     </div>
   </div>
-
-  <div id="band" class="clip scene" data-start="16.4" data-duration="10.6" data-track-index="1" style="z-index:4"><div class="fill"></div></div>
-  <div id="caption" class="clip scene" data-start="16.4" data-duration="3.6" data-track-index="2" style="z-index:5"><div class="in"><span><span class="w">Cada</span> <span class="w">divergência</span> <span class="w">mostra</span> <span class="w">o</span> <span class="w">que</span> <span class="w">era</span> <span class="w">esperado</span> <span class="w">e</span> <span class="w">o</span> <span class="w">que</span> <span class="w">chegou.</span></span></div></div>
-
-  <div id="rules" class="clip scene" data-start="20" data-duration="2.4" data-track-index="0" style="z-index:6">
-    <div class="n">18</div>
-    <p class="t"><span class="w">regras</span> <span class="w">apontam</span><br><span class="w">o</span> <span class="w">que</span> <span class="w">não</span> <span class="w">bate.</span></p>
-    <ol class="codes"><li>SUPPLIER_TAX_ID_MISMATCH</li><li>COMPANY_MISMATCH</li><li>INVOICE_DUPLICATE_SUBMISSION</li><li>INVOICE_NUMBER_REUSED</li><li class="hit">PAYMENT_DUPLICATE</li><li class="hit">UNIT_PRICE_MISMATCH</li><li class="hit">ORDER_TOTAL_EXCEEDED</li><li class="hit">PAYMENT_AMOUNT_MISMATCH</li><li>QUANTITY_EXCEEDED</li><li>ITEM_NOT_IN_ORDER</li><li>UNIT_MISMATCH</li><li>ORDER_REFERENCE_NOT_FOUND</li><li>INVOICE_WITHOUT_ORDER</li><li>ORDER_NOT_INVOICED</li><li>INSTALLMENT_UNPAID</li><li>PAYMENT_WITHOUT_INVOICE</li><li>CANCELLED_INVOICE_PAID</li><li>DANFE_WITHOUT_XML</li></ol>
+  <div id="caption" class="clip scene" data-start="16.6" data-duration="3.2" data-track-index="2" style="z-index:5">
+    <p class="big note">O valor esperado, o encontrado e a diferença.</p>
   </div>
 
-  <div id="end" class="clip scene" data-start="22.3" data-duration="4.7" data-track-index="0" style="z-index:7">
-    <div class="lock"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#12295E"/><path class="mk" pathLength="100" d="M8 11h11"/><path class="mk" pathLength="100" d="M8 16h16"/><path class="mk" pathLength="100" d="M8 21h16"/><circle id="mk-dot" cx="23.5" cy="11" r="2.4" fill="#FFB13D"/></svg><span class="name">DocumentFlow</span></div>
-    <p class="claim">Conferência automática de documentos fiscais.</p>
-    <div class="cta">document-flow-three.vercel.app</div>
-    <div class="tag stack">Java 21 · Spring Boot 4.2 · PostgreSQL 18 · RabbitMQ 4</div>
+  <div id="rules" class="clip scene" data-start="20.6" data-duration="2.2" data-track-index="1" style="z-index:6">
+    <p class="big note">18 regras em cada conferência.</p>
+  </div>
+
+  <div class="shot" id="shot-end" style="z-index:7"><video id="closing" class="clip" src="assets/final.mp4" muted playsinline data-start="22.2" data-duration="4.8" data-track-index="3" data-layout-allow-occlusion></video></div>
+  <div id="end" class="clip scene" data-start="22.2" data-duration="4.8" data-track-index="0" style="z-index:8">
+    <div class="in">
+      <div class="big name"><span class="mask"><span>DocumentFlow</span></span></div>
+      <p class="claim">Conferência automática de documentos fiscais.</p>
+      <div class="cta">document-flow-three.vercel.app</div>
+      <p class="made">Java 21 e Spring Boot. Exemplo com dados inventados.</p>
+    </div>
   </div>
 
   <audio id="soundtrack" src="assets/trilha.m4a" data-start="0" data-duration="27" data-track-index="5" data-volume="1"></audio>
 </div>
 <script>
+// Os tempos seguem a trilha (trilha.json) e as cenas do Blender (pose_video em ../film/scene.py).
+// Tudo troca de baixo para cima, na mesma direção.
 const tl = gsap.timeline({ paused: true });
-const words = (sel, at, each = .07) => tl.fromTo(sel, { opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: .18, stagger: each, ease: 'power2.out' }, at);
-const amber = (sel, at, from = '#F2F6FF') => tl.fromTo(sel, { color: from }, { color: '#FFB13D', duration: .2 }, at);
+const rise = (sel, at) => tl.fromTo(sel, { yPercent: 110 }, { yPercent: 0, duration: .5, ease: 'expo.out' }, at);
+const note = (sel, at, out) => {
+  tl.fromTo(sel, { y: 420 }, { y: 0, duration: .5, ease: 'expo.out' }, at);
+  if (out) tl.to(sel, { y: 420, duration: .3, ease: 'power3.in' }, out);
+};
 
-// 1. o problema: o segundo valor cai no compasso
-tl.fromTo('#hook .tag', { opacity: 0 }, { opacity: 1, duration: .4 }, .95);
-words('#hook .second .w:first-child', 1.75);
-tl.fromTo('#hook .paid', { opacity: 0, scale: 1.35, transformOrigin: '0% 60%' }, { opacity: 1, scale: 1, duration: .32, ease: 'expo.out' }, 2);
-tl.fromTo('#hook .in, #hook .tag', { x: 0, filter: 'blur(0px)' }, { x: -2100, filter: 'blur(14px)', duration: .4, ease: 'power3.in' }, 3.75);
+// 1. os papéis pousam; o segundo valor cai no compasso
+rise('#hook .first .mask > span', 2.76);
+tl.fromTo('#hook .second span', { autoAlpha: 0, scale: 1.45 }, { autoAlpha: 1, scale: 1, duration: .16, ease: 'power3.in' }, 3.88);
+tl.to('#hook .big', { y: -420, duration: .4, ease: 'power3.in', stagger: .04 }, 5.95);
+// a câmera chega perto e o lápis circula: preço, pagamento repetido, total pago
+note('#reads .note', 7.3);
 
-// 2. os papéis chegam soltos e se alinham, como no topo da página
-tl.fromTo('#doc-order', { x: 1500, y: -760, rotation: 24 }, { x: 0, y: 0, rotation: 0, duration: .95, ease: 'expo.out' }, 4.02);
-tl.fromTo('#doc-invoice', { x: 1500, y: 620, rotation: -18 }, { x: 0, y: 0, rotation: 0, duration: 1.0, ease: 'expo.out' }, 4.12);
-tl.fromTo('#doc-paid', { x: 1100, y: -240, rotation: 14 }, { x: 0, y: 0, rotation: 0, duration: 1.05, ease: 'expo.out' }, 4.22);
-words('#docs h2 .w', 4.55);
-// a leitura desce linha por linha; o que não bate acende
-const row = [506, 582, 659, 733];
-tl.fromTo('#scan', { opacity: 0, y: row[0] }, { opacity: 1, duration: .15 }, 5.9);
-tl.to('#scan', { y: row[1], duration: .3, ease: 'power2.inOut' }, 6.2);
-amber('#v-invoice-price', 6.5);
-tl.to('#scan', { y: row[2], duration: .3, ease: 'power2.inOut' }, 6.85);
-amber('#v-paid-dup', 7.15);
-tl.to('#scan', { y: row[3], duration: .3, ease: 'power2.inOut' }, 7.5);
-amber('#v-invoice-total, #v-paid-total', 7.8);
-tl.to('#scan', { opacity: 0, duration: .25 }, 8.15);
-tl.fromTo('#docs .result', { opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: .2 }, 6.9);
-
-// 3. a nota cresce e vira o produto
-tl.fromTo('#app .window', { clipPath: 'inset(350px 710px 230px 710px round 22px)' }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', duration: .6, ease: 'power2.inOut' }, 9.4);
-tl.fromTo('#page-dash', { opacity: 0 }, { opacity: 1, duration: .25 }, 9.65);
+// 2. o produto sobe por cima da mesa
+tl.fromTo('#app .window', { y: 1080 }, { y: 0, duration: .55, ease: 'power3.inOut' }, 11.45);
 tl.set('#page-find', { autoAlpha: 0 }, 0);
-tl.fromTo('#cursor', { x: 1980, y: 960 }, { x: 1268, y: 519, duration: .9, ease: 'power3.inOut' }, 10.7);
-tl.to('#cursor', { scale: .82, transformOrigin: '15% 10%', duration: .08, yoyo: true, repeat: 1 }, 11.92);
-tl.set('#page-dash', { autoAlpha: 0 }, 12);
-tl.set('#page-find', { autoAlpha: 1 }, 12);
-// a lista muda de item e o detalhe acompanha
-const on = { backgroundColor: '#ffffff', boxShadow: 'inset 0px 0 0 #c9ced8' }, off = { backgroundColor: 'rgba(255,255,255,0)', boxShadow: 'inset -1px 0 0 #c9ced8' };
+tl.fromTo('#cursor', { x: 1980, y: 960 }, { x: 1268, y: 550, duration: .9, ease: 'power3.inOut' }, 12.7);
+tl.to('#cursor', { scale: .82, transformOrigin: '15% 10%', duration: .08, yoyo: true, repeat: 1 }, 13.92);
+tl.set('#page-dash', { autoAlpha: 0 }, 14);
+tl.set('#page-find', { autoAlpha: 1 }, 14);
+const on = { backgroundColor: '#ffffff', boxShadow: 'inset 0px 0 0 #c8cde4' }, off = { backgroundColor: 'rgba(255,255,255,0)', boxShadow: 'inset -1px 0 0 #c8cde4' };
 tl.set('#item-0', on, 0); tl.set('#item-1, #item-2, #item-3', off, 0);
 tl.set('#d-preco', { autoAlpha: 0 }, 0);
-tl.to('#cursor', { x: 330, y: 590, duration: .75, ease: 'power3.inOut' }, 12.9);
-tl.to('#cursor', { scale: .82, duration: .08, yoyo: true, repeat: 1 }, 13.92);
-tl.set('#item-0', off, 14); tl.set('#item-3', on, 14);
-tl.set('#d-pago', { autoAlpha: 0 }, 14);
-tl.set('#d-preco', { autoAlpha: 1 }, 14);
-tl.to('#cursor', { opacity: 0, duration: .15 }, 14.35);
-// aproxima da comparação
-tl.fromTo('#app .camera', { x: 0, y: 0, scale: 1 }, { x: -960, y: -360, scale: 1.5, duration: .6, ease: 'power2.inOut' }, 14.4);
-tl.fromTo('#band .fill', { clipPath: 'inset(1080px 0px 0px 0px)' }, { clipPath: 'inset(930px 0px 0px 0px)', duration: .45, ease: 'power3.out' }, 14.6);
-words('#caption .w', 14.7, .035);
+tl.to('#cursor', { x: 330, y: 616, duration: .75, ease: 'power3.inOut' }, 14.9);
+tl.to('#cursor', { scale: .82, duration: .08, yoyo: true, repeat: 1 }, 15.92);
+tl.set('#item-0', off, 16); tl.set('#item-3', on, 16);
+tl.set('#d-pago', { autoAlpha: 0 }, 16);
+tl.set('#d-preco', { autoAlpha: 1 }, 16);
+tl.to('#cursor', { opacity: 0, duration: .15 }, 16.35);
+tl.fromTo('#app .camera', { x: 0, y: 0, scale: 1 }, { x: -960, y: -392, scale: 1.5, duration: .6, ease: 'power2.inOut' }, 16.4);
+note('#caption .note', 16.8, 19.05);
 
-// 4. a faixa sobe e vira o fundo
-tl.to('#caption .in', { opacity: 0, filter: 'blur(8px)', duration: .15 }, 17.45);
-tl.to('#band .fill', { clipPath: 'inset(0px 0px 0px 0px)', duration: .5, ease: 'power3.inOut' }, 17.5);
-tl.fromTo('#rules .n', { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: .55, ease: 'expo.out' }, 18);
-words('#rules .t .w', 18.35);
-tl.fromTo('#rules li', { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: .3, stagger: .03, ease: 'power3.out' }, 18.15);
-// as quatro que este caso acendeu
-amber('#rules .hit', 19.05, '#A9BDE6');
-tl.to('#rules .n, #rules .t, #rules .codes', { opacity: 0, filter: 'blur(10px)', duration: .2 }, 20.1);
+// 3. a mesa de novo, com o carimbo parado no alto; ele bate em 20,05
+tl.to('#app .window', { y: -1080, duration: .5, ease: 'power3.inOut' }, 19.2);
+note('#rules .note', 20.75);
 
-// 5. assinatura: as linhas do símbolo se desenham, o ponto marca a divergência
-tl.fromTo('#end .lock svg', { scale: .7, opacity: 0 }, { scale: 1, opacity: 1, duration: .45, ease: 'expo.out' }, 20.3);
-tl.fromTo('#end .mk', { strokeDashoffset: 110 }, { strokeDashoffset: 0, duration: .4, stagger: .1, ease: 'power3.out' }, 20.4);
-tl.fromTo('#mk-dot', { scale: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: .35, ease: 'back.out(1.4)' }, 21);
-tl.fromTo('#end .name', { clipPath: 'inset(-20% 100% -20% 0%)' }, { clipPath: 'inset(-20% -5% -20% 0%)', duration: .5, ease: 'power3.out' }, 20.6);
-tl.fromTo('#end .claim', { opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: .2 }, 21.2);
-tl.fromTo('#end .cta', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: .45, ease: 'expo.out' }, 21.5);
-tl.fromTo('#end .stack', { opacity: 0 }, { opacity: 1, duration: .3 }, 21.9);
+// 4. assinatura
+tl.fromTo('#shot-end', { y: 1080 }, { y: 0, duration: .5, ease: 'power3.inOut' }, 22.2);
+rise('#end .name .mask > span', 22.6);
+tl.fromTo('#end .claim', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: .45, ease: 'expo.out' }, 22.9);
+tl.fromTo('#end .cta', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: .45, ease: 'expo.out' }, 23.2);
+tl.fromTo('#end .made', { autoAlpha: 0 }, { autoAlpha: 1, duration: .3 }, 23.7);
 
-// 0. a abertura entra antes de tudo: um compasso da trilha (2 s). Os tempos acima contam a partir dele.
-tl.shiftChildren(2);
-// a câmera para com o total da nota exatamente sobre o total do título; o papel some e o valor fica
-tl.fromTo('#opening', { opacity: 1 }, { opacity: 0, duration: .22, ease: 'power1.inOut' }, 2.76);
-tl.fromTo('#hook .total', { color: '#10182b' }, { color: '#F2F6FF', duration: .22, ease: 'power1.inOut' }, 2.76);
-tl.fromTo('#hook .total i', { opacity: 0 }, { opacity: 1, duration: .15 }, 2.95);
-words('#hook .first .w:not(.total)', 2.92, .05);
-
+window.__timelines = window.__timelines || {};
 window.__timelines['main'] = tl;
 </script>
 </body>
