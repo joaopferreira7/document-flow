@@ -23,6 +23,8 @@
 		<commons-csv.version>1.14.1</commons-csv.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
 		<jacoco.version>0.8.16</jacoco.version>
+		<!-- CVE-2026-118028: remover quando o Spring Boot trouxer 11.0.29 ou mais novo -->
+		<tomcat.version>11.0.29</tomcat.version>
 	</properties>
 
 	<dependencies>
