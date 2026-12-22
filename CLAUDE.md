@@ -25,7 +25,7 @@ Telas, dentro de `web/`:
 ```bash
 npm run -s lint && npm test && npm run build   # o que o CI confere
 npm run dev                                    # localhost:5173, com a API em localhost:8080
-npm run build:demo                             # versão da Vercel, com respostas gravadas
+npm run build:demo                             # versão da Vercel: apresentação na raiz, telas em /app com respostas gravadas
 ```
 
 - Durante o trabalho, rode só a classe afetada. A suíte completa fica para o fim.

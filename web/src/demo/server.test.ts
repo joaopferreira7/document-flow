@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Finding, Page } from '../api/types'
 import { recordedApi } from './server'
 
@@ -6,15 +6,9 @@ const call = (path: string, method = 'GET') => recordedApi(`/api/v1${path}`, { m
 const list = async <T>(path: string): Promise<Page<T>> => (await call(path)).json()
 
 describe('the recorded API', () => {
-  beforeEach(() => sessionStorage.clear())
-
-  it('has no session until the visitor enters, and none after leaving', async () => {
-    expect((await call('/auth/refresh', 'POST')).status).toBe(401)
-    const entered = await (await call('/auth/login', 'POST')).json()
-    expect(entered.organization).toMatchObject({ name: 'Comercial Exemplo', role: 'VIEWER' })
-    expect((await call('/auth/refresh', 'POST')).status).toBe(200)
-    expect((await call('/auth/logout', 'POST')).status).toBe(204)
-    expect((await call('/auth/refresh', 'POST')).status).toBe(401)
+  it('lets every visitor in, only to look', async () => {
+    const session = await (await call('/auth/refresh', 'POST')).json()
+    expect(session.organization).toMatchObject({ name: 'Comercial Exemplo', role: 'VIEWER' })
   })
 
   it('filters and pages like the real one', async () => {

@@ -223,15 +223,14 @@ test('the published demo works without a server', async () => {
   const network = vi.fn()
   vi.stubGlobal('fetch', network)
   vi.stubEnv('VITE_RECORDED', 'true')
-  sessionStorage.clear()
   answerWith(recordedApi)
   try {
     renderApp('/divergencias')
-    const enter = await screen.findByRole('button', { name: 'Abrir a demonstração' })
-    expect(screen.queryByLabelText('Senha')).toBeNull()
-    await userEvent.click(enter)
     expect(await listed()).toHaveLength(4)
     expect(await screen.findByText(/Sua conta só consulta/)).toBeTruthy()
+    expect(screen.getByText(/respostas gravadas da API/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Voltar ao início' }).getAttribute('href')).toBe('/')
+    expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull()
     expect(network).not.toHaveBeenCalled()
   } finally {
     answerWith((url, init) => fetch(url, init))

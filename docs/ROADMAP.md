@@ -129,6 +129,8 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Demonstração sem servidor (decidido em 21/12/2026):** só as telas vão para a Vercel, com o que a API respondeu aos arquivos de `samples/`. A página avisa que não tem servidor. O visitante só consulta e baixa planilhas; enviar arquivos e conferir de novo continuam só na versão local. Os 43 testes das telas passam, e o build foi conferido no navegador com os cabeçalhos do `vercel.json`: nenhuma chamada à rede para a API. No ar desde 21/12/2026, a partir do commit `ecea17d`, com o GitHub Actions verde; conferida no endereço público sem login.
 
+**Página de apresentação (22/12/2026):** o endereço público passou a abrir na apresentação do projeto, com as telas em `/app/` e sem a tela de entrada. A abertura é uma cena 3D controlada pela rolagem, feita no Blender (`landing/film`), e a pessoa pode procurar os quatro erros do exemplo antes de ver a resposta. As telas ganharam as mesmas cores.
+
 **Se a API for para um servidor:** o navegador precisa ver as telas e `/api` no mesmo endereço (um proxy ou uma regra de encaminhamento). Atrás de outro proxy, como o da Vercel, conferir se o limite de login por IP ainda enxerga o endereço do visitante e se arquivos de 10 MB passam.
 
 ## Pós-MVP (priorizar com usuários reais)

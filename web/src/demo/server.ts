@@ -7,7 +7,8 @@ import recorded from './recorded.json'
 export async function recordedApi(url: string, init: RequestInit = {}): Promise<Response> {
   const { pathname, searchParams: query } = new URL(url, 'http://recorded')
   const path = pathname.replace('/api/v1', '')
-  if (path.startsWith('/auth/')) return session(path)
+  // não há o que proteger: quem abre a demonstração já entra, com uma conta que só consulta
+  if (path === '/auth/refresh') return Response.json({ accessToken: 'demonstracao', organization: recorded.organization })
   if ((init.method ?? 'GET') !== 'GET') return problem(403, 'A demonstração é somente leitura.')
 
   switch (path) {
@@ -44,20 +45,6 @@ export async function recordedApi(url: string, init: RequestInit = {}): Promise<
     payments: recorded.paymentById,
   }
   return one(find(find<object>(records, resource) ?? {}, id))
-}
-
-/** Some ao fechar a aba. Não há o que proteger: serve só para recarregar a página sem voltar à entrada. */
-const ENTERED = 'documentflow-demo'
-
-function session(path: string): Response {
-  if (path === '/auth/logout') {
-    sessionStorage.removeItem(ENTERED)
-    return new Response(null, { status: 204 })
-  }
-  if (path === '/auth/login') sessionStorage.setItem(ENTERED, 'true')
-  return sessionStorage.getItem(ENTERED)
-    ? Response.json({ accessToken: 'demonstracao', organization: recorded.organization })
-    : problem(401, 'Entre para continuar.')
 }
 
 function paged(records: unknown[], query: URLSearchParams, filters: string[]): Response {

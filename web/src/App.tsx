@@ -10,6 +10,9 @@ import { useRunWatcher } from './runs'
 import { useTitle } from './title'
 import { SessionProvider, useOrganization } from './session'
 
+const RECORDED = () => import.meta.env.VITE_RECORDED === 'true'
+const SOURCE = 'https://github.com/joaopferreira7/document-flow'
+
 function Shell() {
   const organization = useOrganization()
   useRunWatcher()
@@ -26,11 +29,16 @@ function Shell() {
           </nav>
           <div className="who">
             <span>{organization.name}</span>
-            <button type="button" className="link" disabled={leave.isPending} onClick={() => leave.mutate()}>Sair</button>
+            {RECORDED()
+              ? <a href="/">Voltar ao início</a>
+              : <button type="button" className="link" disabled={leave.isPending} onClick={() => leave.mutate()}>Sair</button>}
           </div>
         </div>
         {leave.error && <p className="error top-error" role="alert">{leave.error.message}</p>}
       </header>
+      {RECORDED() && (
+        <p className="recorded">Demonstração só de leitura, com dados inventados e respostas gravadas da API. O <a href={SOURCE}>código da API</a> está no GitHub.</p>
+      )}
       <Outlet />
     </>
   )
