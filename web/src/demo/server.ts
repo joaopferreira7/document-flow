@@ -27,9 +27,9 @@ export async function recordedApi(url: string, init: RequestInit = {}): Promise<
     case '/reconciliation-runs':
       return paged(recorded.runs, query, [])
     case '/reports/summary':
-      return Response.json(recorded.summary)
+      return Response.json(summaryOf(query.get('status') ?? 'OPEN'))
     case '/reports/findings.csv':
-      return csv(recorded.exports, query.get('status') ?? '')
+      return csv(recorded.exports, query.get('status') ?? '', query.get('severity'))
   }
 
   const [, resource = '', id = '', part] = path.split('/')
@@ -67,8 +67,22 @@ const find = <T>(records: object, key: string): T | undefined =>
 const one = (record: unknown): Response =>
   record === undefined ? problem(404, 'Registro não encontrado.') : Response.json(record)
 
-function csv(files: object, name: string): Response {
-  const text = find<string>(files, name)
+/** O resumo gravado é o das abertas; as outras situações saem das próprias divergências. */
+function summaryOf(status: string) {
+  const found = recorded.findings.filter((f) => f.status === status)
+  return {
+    ...recorded.summary,
+    total: found.length,
+    bySeverity: recorded.summary.bySeverity.map(({ severity }) =>
+      ({ severity, total: found.filter((f) => f.severity === severity).length })),
+  }
+}
+
+function csv(files: object, name: string, severity: string | null = null): Response {
+  const whole = find<string>(files, name)
+  // a gravidade é a primeira coluna
+  const text = severity === null ? whole
+    : whole?.split('\r\n').filter((row, index) => index === 0 || row === '' || row.startsWith(`"${severity}"`)).join('\r\n')
   return text === undefined ? problem(404, 'Arquivo não encontrado.') : new Response(text, { headers: { 'Content-Type': 'text/csv; charset=utf-8' } })
 }
 

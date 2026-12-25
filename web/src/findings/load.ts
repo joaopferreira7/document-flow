@@ -1,6 +1,6 @@
 import { get } from '../api/client'
 import type {
-  Finding, FindingStatus, Invoice, ItemLink, Order, OrderLink, Page, Payment, PaymentLink,
+  Finding, FindingStatus, Invoice, ItemLink, Order, OrderLink, Page, Payment, PaymentLink, Severity,
 } from '../api/types'
 import { cents } from '../format'
 import { type Related, SEVERITIES } from './describe'
@@ -11,6 +11,8 @@ const BATCH = 20
 export interface Cursor {
   severity: number
   page: number
+  /** Quantas desta página já foram no lote anterior. */
+  skip?: number
 }
 
 export interface Batch {
@@ -20,14 +22,21 @@ export interface Batch {
 
 /**
  * Um lote da lista, das críticas para as baixas. A API devolve sempre da mais nova para a mais antiga,
- * então a ordem por gravidade vem de ler uma gravidade de cada vez.
+ * então a ordem por gravidade vem de ler uma gravidade de cada vez. Lê até achar a primeira que não cabe:
+ * só assim sabe se ainda há o que mostrar.
  */
-export async function loadBatch(status: FindingStatus, start: Cursor, size = BATCH): Promise<Batch> {
+export async function loadBatch(
+  status: FindingStatus, start: Cursor, size = BATCH, severities: readonly Severity[] = SEVERITIES,
+): Promise<Batch> {
   const findings: Finding[] = []
-  let { severity, page } = start
-  while (severity < SEVERITIES.length && findings.length < size) {
-    const result = await get<Page<Finding>>('/findings', { status, severity: SEVERITIES[severity], page, size })
-    findings.push(...result.content)
+  let { severity, page, skip = 0 } = start
+  while (severity < severities.length) {
+    const result = await get<Page<Finding>>('/findings', { status, severity: severities[severity], page, size })
+    const room = size - findings.length
+    const unread = result.content.slice(skip)
+    findings.push(...unread.slice(0, room))
+    if (unread.length > room) return { findings, next: { severity, page, skip: skip + room } }
+    skip = 0
     if (page + 1 < result.totalPages) {
       page++
     } else {
@@ -35,7 +44,7 @@ export async function loadBatch(status: FindingStatus, start: Cursor, size = BAT
       page = 0
     }
   }
-  return { findings, next: severity < SEVERITIES.length ? { severity, page } : null }
+  return { findings, next: null }
 }
 
 export const loadInvoice = (id: string) => get<Invoice>(`/invoices/${id}`)

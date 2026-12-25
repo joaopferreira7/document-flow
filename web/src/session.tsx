@@ -47,5 +47,6 @@ export function SessionProvider({ children, login }: { children: ReactNode; logi
     )
   }
   if (!state.organization) return login
-  return <SessionContext value={state.organization}>{children}</SessionContext>
+  // a chave remonta as telas: sem ela, uma lista aberta seguiria com os dados da organização anterior
+  return <SessionContext key={state.organization.id} value={state.organization}>{children}</SessionContext>
 }
