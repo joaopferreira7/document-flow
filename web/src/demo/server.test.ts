@@ -25,6 +25,15 @@ describe('the recorded API', () => {
     expect(summary.total).toBe((await list('/findings?status=OPEN')).totalElements)
   })
 
+  it('counts and exports each situation and severity', async () => {
+    const summary = await (await call('/reports/summary?status=ACKNOWLEDGED')).json()
+    expect(summary).toMatchObject({ total: 1 })
+    expect(summary.bySeverity).toContainEqual({ severity: 'LOW', total: 1 })
+    const rows = (await (await call('/reports/findings.csv?status=OPEN&severity=HIGH')).text()).trim().split('\r\n')
+    expect(rows).toHaveLength(3)
+    expect(rows.slice(1).every((row) => row.startsWith('"HIGH"'))).toBe(true)
+  })
+
   it('knows that one DANFE has no XML', async () => {
     const danfes = (await list<{ relatedAccessKey: string }>('/documents?type=DANFE_PDF&status=PROCESSED')).content
     const found = await Promise.all(danfes.map(async (d) => (await list(`/invoices?accessKey=${d.relatedAccessKey}`)).totalElements))

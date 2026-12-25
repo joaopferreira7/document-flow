@@ -3,14 +3,12 @@ import { Link } from 'react-router'
 import { get, post } from '../api/client'
 import type { Invoice, Page, Run, Summary } from '../api/types'
 import { loadPending, TYPE_NAME } from '../documents'
-import { brief } from '../findings/describe'
+import { brief, SEVERITY_PLURAL } from '../findings/describe'
 import { type Case, loadCases } from '../findings/load'
 import { dateTime, fromCents, money, plural } from '../format'
 import { useRuns } from '../runs'
 import { useCanEdit } from '../session'
 import { useTitle } from '../title'
-
-const SEVERITY_LABEL = { CRITICAL: 'Críticas', HIGH: 'Altas', MEDIUM: 'Médias', LOW: 'Baixas' }
 
 export function Dashboard() {
   useTitle('Painel')
@@ -30,7 +28,7 @@ export function Dashboard() {
 
       <dl className="figures" aria-label="Divergências por gravidade">
         {(summary.data?.bySeverity ?? []).map((s) => (
-          <div key={s.severity}><dt>{SEVERITY_LABEL[s.severity]}</dt><dd>{s.total}</dd></div>
+          <div key={s.severity}><dt>{SEVERITY_PLURAL[s.severity]}</dt><dd>{s.total}</dd></div>
         ))}
         {summary.data && documents.data && (
           <div className="wide"><dt>Documentos recebidos</dt><dd>{documents.data.totalElements}</dd></div>

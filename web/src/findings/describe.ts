@@ -55,6 +55,7 @@ interface Rule {
 }
 
 export const SEVERITIES: Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
+export const SEVERITY_PLURAL: Record<Severity, string> = { CRITICAL: 'Críticas', HIGH: 'Altas', MEDIUM: 'Médias', LOW: 'Baixas' }
 export const SEVERITY_NAME: Record<Severity, string> = { CRITICAL: 'Crítica', HIGH: 'Alta', MEDIUM: 'Média', LOW: 'Baixa' }
 
 const NONE = '—'

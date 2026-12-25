@@ -131,6 +131,8 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Página de apresentação (22/12/2026):** o endereço público passou a abrir na apresentação do projeto, com as telas em `/app/` e sem a tela de entrada. A abertura é uma cena 3D controlada pela rolagem, feita no Blender (`landing/film`), e a pessoa pode procurar os quatro erros do exemplo antes de ver a resposta. As telas ganharam as mesmas cores.
 
+**Tela de divergências revista (25/12/2026):** o detalhe acompanha a rolagem e, no celular, lista e detalhe viram duas telas. A divergência aberta não troca quando chega outra, a justificativa sobrevive a um conflito e uma decisão pode ser revista. Entrou o filtro por gravidade. Trocar de organização remonta as telas: antes, uma lista aberta continuava com os dados da anterior. Conferido no navegador contra a aplicação de verdade no Docker: reconhecer, rever, trocar a decisão, dois conflitos com outra sessão, filtro e troca de organização. A lista longa, o celular e a falha da API foram conferidos com respostas simuladas.
+
 **Se a API for para um servidor:** o navegador precisa ver as telas e `/api` no mesmo endereço (um proxy ou uma regra de encaminhamento). Atrás de outro proxy, como o da Vercel, conferir se o limite de login por IP ainda enxerga o endereço do visitante e se arquivos de 10 MB passam.
 
 ## Pós-MVP (priorizar com usuários reais)

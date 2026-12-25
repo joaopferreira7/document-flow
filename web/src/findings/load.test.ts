@@ -62,3 +62,27 @@ test('a batch crosses severities and continues where it stopped', async () => {
   expect(second.findings.map((f) => f.id)).toEqual(['l'])
   expect(second.next).toBeNull()
 })
+
+test('a batch never passes its size, and knows when nothing is left', async () => {
+  const all = ['a', 'b', 'c'].map((id) => finding({ id, severity: 'CRITICAL' }))
+    .concat(['d', 'e', 'f'].map((id) => finding({ id, severity: 'HIGH' })))
+  await api(all)
+
+  const first = await loadBatch('OPEN', { severity: 0, page: 0 }, 4)
+  const second = await loadBatch('OPEN', first.next!, 4)
+
+  expect(first.findings.map((f) => f.id)).toEqual(['a', 'b', 'c', 'd'])
+  expect(second.findings.map((f) => f.id)).toEqual(['e', 'f'])
+  expect(second.next).toBeNull()
+  // cabe exato: não pode sobrar um "Mostrar mais" que não mostra nada
+  expect((await loadBatch('OPEN', { severity: 0, page: 0 }, 6)).next).toBeNull()
+})
+
+test('a batch of one severity leaves the others out', async () => {
+  await api([finding({ id: 'c', severity: 'CRITICAL' }), finding({ id: 'h', severity: 'HIGH' })])
+
+  const only = await loadBatch('OPEN', { severity: 0, page: 0 }, 20, ['HIGH'])
+
+  expect(only.findings.map((f) => f.id)).toEqual(['h'])
+  expect(only.next).toBeNull()
+})

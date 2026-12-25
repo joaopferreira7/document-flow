@@ -104,7 +104,6 @@ main.dragging { outline: 2px dashed var(--ink); outline-offset: -10px; }
 @keyframes enter { from { opacity: 0; } }
 
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-.head-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0; border-block: 1px solid var(--line); }
 .pages { display: flex; align-items: center; gap: 16px; }
@@ -136,6 +135,10 @@ td.wrong { font-weight: 600; }
 .issues { margin-top: 6px; display: grid; gap: 4px; font-size: 14px; }
 
 /* Divergências */
+.severities { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -12px; }
+.severities button { padding: 0 14px; font-weight: 400; }
+.severities b { margin-left: 4px; font-weight: 700; }
+.severities button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .split { display: flex; flex-wrap: wrap; align-items: stretch; border: 1px solid var(--ink); }
 .split-list { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; background: var(--grey); }
 .split-list > button {
@@ -154,10 +157,12 @@ td.wrong { font-weight: 600; }
   interpolate-size: allow-keywords;
   transition: background-color 0.15s, opacity 0.18s, height 0.18s ease-out, padding 0.18s ease-out;
 }
-.split-list > button:hover:enabled { background: #e2e7ff; }
+.split-list > button:hover:enabled:not([aria-pressed='true']) { background: #e2e7ff; }
 .split-list > button:active:enabled { transform: none; }
 .split-list > button:focus-visible { outline-offset: -2px; }
-.split-list > button[aria-pressed='true'] { background: #fff; box-shadow: none; }
+.split-list > button[aria-pressed='true'] { background: var(--blue); color: #fff; box-shadow: none; }
+.split-list > button[aria-pressed='true'] :is(small, .small, .critical) { color: inherit; }
+.split-list > button[aria-pressed='true']:focus-visible { outline-color: var(--yellow); }
 /* a decidida fecha e as de baixo sobem; sem suporte a interpolate-size, só esmaece */
 .split-list > button.leaving { opacity: 0; }
 @supports (interpolate-size: allow-keywords) {
@@ -169,6 +174,16 @@ td.wrong { font-weight: 600; }
 .split-list .critical { color: var(--ink); font-weight: 600; }
 .split-detail { flex: 2.2 1 320px; min-width: 0; padding: 24px clamp(16px, 3vw, 36px) 28px; }
 .split-detail:focus { outline: none; }
+/* a lista pode ter dezenas de linhas: o detalhe acompanha a rolagem */
+@media (min-width: 701px) {
+  .split-list ~ .split-detail { position: sticky; top: 0; align-self: flex-start; max-height: 100vh; overflow-y: auto; }
+  .back { display: none; }
+}
+.back { margin-bottom: 20px; }
+.decided { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; color: var(--muted); }
+.decided .link { min-height: 44px; }
+.decision { display: grid; gap: 12px; }
+.decision ul { display: grid; gap: 4px; max-width: 64ch; }
 .detail { display: flex; flex-direction: column; gap: 20px; animation: enter 0.14s ease-out; }
 .detail-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
 .detail h2 { font-size: 28px; font-weight: 800; font-stretch: 114%; }
@@ -200,6 +215,13 @@ td.wrong { font-weight: 600; }
 /* No celular cada linha da tabela vira um bloco com os nomes das colunas */
 @media (max-width: 700px) {
   .login-example :is(th, td) { padding-inline: 8px; }
+  /* lista ou detalhe, um de cada vez */
+  main.reading > :is(.head, .severities), main.reading .split-list, .split-detail:not(.reading) { display: none; }
+  /* com a lista na tela nada está aberto, então nenhuma linha fica marcada */
+  .split-list > button[aria-pressed='true'] { background: transparent; color: inherit; box-shadow: inset -1px 0 0 var(--line); }
+  .split-list > button[aria-pressed='true'] :is(small, .small) { color: var(--muted); }
+  .split-list > button[aria-pressed='true'] .critical { color: var(--ink); }
+  .split-list > button[aria-pressed='true']:focus-visible { outline-color: var(--red); }
   .list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .list, .list tbody, .list tr { display: block; }
   .list tr { padding: 10px 0; border-bottom: 1px solid var(--ink); }

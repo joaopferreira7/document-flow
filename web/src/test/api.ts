@@ -8,7 +8,8 @@ export interface Call {
   body: unknown
 }
 
-type Handler = (call: Call) => { status?: number; body?: unknown } | undefined
+type Answer = { status?: number; body?: unknown } | undefined
+type Handler = (call: Call) => Answer | Promise<Answer>
 
 export const page = (content: unknown[]) =>
   ({ content, page: 0, size: 20, totalElements: content.length, totalPages: content.length ? 1 : 0 })
@@ -28,7 +29,7 @@ export function fakeApi(role: Role, handler: Handler): Call[] {
     const call = { method: init.method ?? 'GET', path: pathname.replace('/api/v1', ''), query: searchParams, body }
     calls.push(call)
     const organization = { id: 'o1', name: 'Comercial Exemplo', role }
-    const answer = handler(call)
+    const answer = await handler(call)
       ?? (call.path === '/auth/refresh' ? { body: { accessToken: 'token', organization } } : { body: page([]) })
     return answer.status === 204 ? new Response(null, { status: 204 }) : Response.json(answer.body ?? {}, { status: answer.status ?? 200 })
   })
