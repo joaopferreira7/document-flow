@@ -83,6 +83,8 @@ test('duplicate payment counts only the repeated ones', () => {
   expect(view.sentence).toBe('3 pagamentos de R$ 500,00 no mesmo dia para a mesma nota.')
   expect(view.left).toBe('PAG-1')
   expect(view.right).toBe('PAG-2, PAG-3')
+  expect(view.rows).toContainEqual({ label: 'Data', left: '10/11/2026', right: '10/11/2026', wrong: false })
+  expect(view.rows).toContainEqual({ label: 'Valor', left: 'R$ 500,00', right: 'R$ 500,00, repetido', wrong: true })
 })
 
 test('payment amount has three meanings', () => {

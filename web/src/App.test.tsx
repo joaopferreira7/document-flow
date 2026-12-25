@@ -65,6 +65,10 @@ test('a wrong password shows the message and stays on the login', async () => {
   await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
   expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha inválidos.')
+  const password = screen.getByLabelText('Senha')
+  expect(password.getAttribute('aria-invalid')).toBe('true')
+  expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toBe('E-mail ou senha inválidos.')
+  expect(screen.getByRole('button', { name: 'Entrar' }).className).toBe('primary')
 })
 
 test('lists the most severe first and opens the first one', async () => {
@@ -471,6 +475,121 @@ test('a finding shows the supplier, who decided and the original files', async (
   await user.click(screen.getByRole('button', { name: 'XML da nota 1042' }))
   expect((await screen.findByRole('alert')).textContent).toBe('O arquivo não abriu.')
   expect(calls.some((c) => c.path === '/documents/doc-i1/content')).toBe(true)
+})
+
+test('a direct link to a finding not loaded yet marks its row, in the place of its severity', async () => {
+  const [low, high, critical] = three() as [Finding, Finding, Finding]
+  fakeApi('ANALYST', ({ path, query }) => {
+    // a alta existe, mas ficou para depois do que a lista já trouxe
+    if (path === '/findings') return { body: page([low, critical].filter((f) => f.severity === query.get('severity'))) }
+    const found = [low, high, critical].find((f) => path === `/findings/${f.id}`)
+    return found && { body: { finding: found, events: [] } }
+  })
+  renderApp('/divergencias?id=high')
+
+  await waitFor(async () => expect((await listed()).map((t) => t?.match(/PC-\w+/)?.[0])).toEqual(['PC-CRITICA', 'PC-ALTA', 'PC-BAIXA']))
+  expect((await list()).getByRole('button', { pressed: true }).textContent).toContain('PC-ALTA')
+
+  // abrir outra não tira a linha do lugar
+  const user = userEvent.setup()
+  await user.click((await list()).getByRole('button', { name: /PC-BAIXA/ }))
+  await screen.findByText('A nota cita o pedido PC-BAIXA, que não está no sistema.')
+  expect(await listed()).toHaveLength(3)
+
+  await user.click((await list()).getByRole('button', { name: /PC-ALTA/ }))
+  await user.click(await screen.findByRole('button', { name: 'Voltar à lista' }))
+  await waitFor(() => expect(document.activeElement?.textContent).toContain('PC-ALTA'))
+})
+
+test('deciding a directly linked finding takes it off the list for good', async () => {
+  const all = three()
+  let open = true
+  fakeApi('ANALYST', ({ path, method, query }) => {
+    if (path === '/findings') return { body: page(all.filter((f) => f.id !== 'high' && f.severity === query.get('severity'))) }
+    const high = all.find((f) => f.id === 'high') as Finding
+    if (method === 'POST' && path === '/findings/high/acknowledge') {
+      open = false
+      return { body: { ...high, status: 'ACKNOWLEDGED', version: 4 } }
+    }
+    if (path === '/findings/high') return { body: { finding: open ? high : { ...high, status: 'ACKNOWLEDGED', version: 4 }, events: [] } }
+    const found = all.find((f) => path === `/findings/${f.id}`)
+    return found && { body: { finding: found, events: [] } }
+  })
+  const user = userEvent.setup()
+  renderApp('/divergencias?id=high')
+  await waitFor(async () => expect(await listed()).toHaveLength(3))
+
+  await user.click(await screen.findByRole('button', { name: 'Reconhecer' }))
+
+  expect(await screen.findByText(/^Reconhecida: /)).toBeTruthy()
+  expect((await listed()).join()).not.toContain('PC-ALTA')
+})
+
+test('starting a new decision clears the notice of the previous one', async () => {
+  let hold: Promise<unknown> | undefined
+  const all = three()
+  fakeApi('ANALYST', async ({ path, method, query }) => {
+    if (path === '/findings') return { body: page(all.filter((f) => f.status === 'OPEN' && f.severity === query.get('severity'))) }
+    const target = all.find((f) => f.id === path.split('/')[2])
+    if (!target) return undefined
+    if (method === 'POST') {
+      await hold
+      target.status = 'ACKNOWLEDGED'
+      return { body: target }
+    }
+    return { body: { finding: target, events: [] } }
+  })
+  const user = userEvent.setup()
+  renderApp('/divergencias')
+  await user.click(await screen.findByRole('button', { name: 'Reconhecer' }))
+  await screen.findByText(/^Reconhecida: /)
+
+  hold = new Promise(() => {})
+  await screen.findByText('A nota cita o pedido PC-ALTA, que não está no sistema.')
+  await user.click(screen.getByRole('button', { name: 'Reconhecer' }))
+  await waitFor(() => expect(screen.queryByText(/^Reconhecida: /)).toBeNull())
+})
+
+test('a login that fails for another reason does not blame the fields', async () => {
+  fakeApi('OWNER', ({ path }) => {
+    if (path === '/auth/refresh') return { status: 401 }
+    return path === '/auth/login' ? { status: 503, body: { detail: 'Tente de novo em instantes.' } } : undefined
+  })
+  const user = userEvent.setup()
+  renderApp('/')
+  await user.type(await screen.findByLabelText('E-mail'), 'ana@exemplo.com.br')
+  await user.type(screen.getByLabelText('Senha'), 'qualquer')
+  await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  await screen.findByText('Tente de novo em instantes.')
+  expect(screen.getByLabelText('Senha').getAttribute('aria-invalid')).toBe('false')
+})
+
+test('a linked finding of another situation stays out of the list', async () => {
+  const high = finding({ id: 'high', status: 'DISMISSED', actualValue: 'PC-ALTA' })
+  fakeApi('ANALYST', ({ path, query }) => {
+    if (path === '/findings') return { body: page(query.get('severity') === 'LOW' ? [finding({ id: 'low', severity: 'LOW' })] : []) }
+    return path === '/findings/high' ? { body: { finding: high, events: [] } } : undefined
+  })
+  renderApp('/divergencias?id=high')
+
+  expect(await screen.findByText('Saiu desta lista: agora está descartada.')).toBeTruthy()
+  expect(await listed()).toHaveLength(1)
+})
+
+test('the header shows who is signed in, and each severity opens its list', async () => {
+  const token = `x.${btoa(JSON.stringify({ sub: 'u1' }))}.x`
+  fakeApi('ANALYST', ({ path }) => {
+    if (path === '/auth/refresh') return { body: { accessToken: token, organization: { id: 'o1', name: 'Comercial Exemplo', role: 'ANALYST' } } }
+    if (path === '/members') return { body: page([{ userId: 'u2', fullName: 'Bia Lima' }, { userId: 'u1', fullName: 'Ana Souza' }]) }
+    if (path === '/reports/summary') return { body: { total: 2, bySeverity: [{ severity: 'CRITICAL', total: 2 }, { severity: 'LOW', total: 0 }] } }
+    return undefined
+  })
+  renderApp('/')
+
+  expect(await screen.findByText('Ana Souza, analista')).toBeTruthy()
+  expect((await screen.findByRole('link', { name: '2 críticas, ver na lista' })).getAttribute('href')).toBe('/divergencias?gravidade=CRITICAL')
+  expect(screen.queryByRole('link', { name: /^0/ })).toBeNull()
 })
 
 test('nothing open is only good news after a run that worked', async () => {

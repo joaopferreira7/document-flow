@@ -153,7 +153,7 @@ export function Documents() {
       <div className="head">
         <div>
           <h1>Documentos</h1>
-          {canEdit && <p className="muted">Arraste arquivos para esta tela: XML da NF-e, DANFE em PDF ou CSV.</p>}
+          {canEdit && <p className="muted"><span className="mouse">Arraste arquivos para esta tela: </span><span className="touch">Aceita </span>XML da NF-e, DANFE em PDF ou CSV.</p>}
         </div>
         <div className="actions">
           <Menu label="Baixar modelo de CSV">
@@ -171,19 +171,24 @@ export function Documents() {
       </div>
 
       <div className="filters">
-        <label className="small" htmlFor="document-status">Situação</label>
-        <select id="document-status" value={status ?? ''} onChange={(e) => go({ status: e.target.value || null })}>
-          <option value="">Todas</option>
-          {Object.entries(STATUS_NAME).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-        </select>
-        <label className="small" htmlFor="document-type">Tipo</label>
-        <select id="document-type" value={type ?? ''} onChange={(e) => go({ type: e.target.value || null })}>
-          <option value="">Todos</option>
-          {Object.entries(TYPE_NAME).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-        </select>
+        <span>
+          <label className="small" htmlFor="document-status">Situação</label>
+          <select id="document-status" value={status ?? ''} onChange={(e) => go({ status: e.target.value || null })}>
+            <option value="">Todas</option>
+            {Object.entries(STATUS_NAME).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </span>
+        <span>
+          <label className="small" htmlFor="document-type">Tipo</label>
+          <select id="document-type" value={type ?? ''} onChange={(e) => go({ type: e.target.value || null })}>
+            <option value="">Todos</option>
+            {Object.entries(TYPE_NAME).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </span>
       </div>
 
-      {progress && <p role="status">{progress}</p>}
+      {/* sempre na página: um leitor de tela só anuncia a mudança de uma região que já existia */}
+      <p className="progress" role="status">{progress}</p>
       {retried.map((r) => <Retried key={`${r.id} ${r.attempt}`} {...r} />)}
       {failures.length > 0 && (
         <ul className="error" role="alert">{failures.map((f, i) => <li key={i}>{f.name}: {f.message}</li>)}</ul>

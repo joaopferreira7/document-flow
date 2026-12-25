@@ -58,14 +58,31 @@ export function Findings() {
     initialPageParam: { severity: 0, page: 0 } as Cursor,
     getNextPageParam: (last) => last.next,
   })
-  const findings = list.data?.pages.flatMap((p) => p.findings) ?? []
+  const loaded = list.data?.pages.flatMap((p) => p.findings) ?? []
   const summary = useQuery({ queryKey: ['summary', status], queryFn: () => get<Summary>('/reports/summary', { status }) })
   const caseName = useQuery({ queryKey: ['case', only], queryFn: () => loadCaseName(only as string), enabled: only !== null, staleTime: Infinity })
 
   // sem escolha, abre a primeira e fica nela: uma conferência nova não pode trocar a divergência sob os botões
   const chosen = params.get('id')
   const view = `${status} ${severity} ${only}`
-  const first = findings[0]?.id
+  // um link direto pode abrir uma que ainda não foi carregada na lista: ela entra no lugar da sua gravidade,
+  // e continua ali depois que a pessoa abre outra
+  const isLoaded = (id: string) => loaded.some((f) => f.id === id)
+  const [kept, setKept] = useState<{ view: string; id: string } | null>(null)
+  if (chosen && list.data && !isLoaded(chosen) && (kept?.id !== chosen || kept.view !== view)) setKept({ view, id: chosen })
+  const extra = kept?.view === view && list.data && !isLoaded(kept.id) ? kept.id : null
+  const linked = useQuery({
+    queryKey: ['findings', 'one', extra],
+    queryFn: () => get<FindingHistory>(`/findings/${extra}`),
+    enabled: extra !== null,
+  }).data?.finding
+  const findings = [...loaded]
+  if (extra && linked?.status === status && !only && (!severity || linked.severity === severity)) {
+    const rank = (f: Finding) => SEVERITIES.indexOf(f.severity)
+    const at = findings.findIndex((f) => rank(f) > rank(linked))
+    findings.splice(at < 0 ? findings.length : at, 0, linked)
+  }
+  const first = loaded[0]?.id
   const [pinned, setPinned] = useState<{ view: string; id: string } | null>(null)
   if (first && pinned?.view !== view) setPinned({ view, id: first })
   const selected = chosen ?? (pinned?.view === view ? pinned.id : first) ?? null
@@ -160,7 +177,7 @@ export function Findings() {
   const tabStop = findings.some((f) => f.id === selected) ? selected : first
 
   /** Só depois que a API confirmou: tira da lista com um esmaecer curto e abre a próxima. */
-  const decided = (finding: Finding, as: Decided) => {
+  const decided = (finding: Finding, as: Decided, updated: Finding) => {
     const text = summarize(finding)
     drafts.current.delete(finding.id)
     setLeaving(finding.id)
@@ -172,6 +189,8 @@ export function Findings() {
         ...data,
         pages: data.pages.map((p) => ({ ...p, findings: p.findings.filter((f) => f.id !== finding.id) })),
       })
+      // sem isto, a cópia guardada ainda aberta voltaria para a lista como link direto
+      queryClient.setQueryData<FindingHistory>(['findings', 'one', finding.id], (data) => data && { ...data, finding: updated })
       const next = rest[Math.max(index, 0)]?.id ?? rest.at(-1)?.id ?? null
       setPinned((pin) => (pin?.id !== finding.id ? pin : next ? { view, id: next } : null))
       if (isShown(finding.id)) {
@@ -269,7 +288,7 @@ export function Findings() {
             </div>
             {selected
               ? <Detail key={selected} id={selected} status={status} chosen={chosen !== null} drafts={drafts}
-                  onReady={showDetail} onDecided={decided} onFailed={failed} onOutdated={refresh} />
+                  onReady={showDetail} onDecided={decided} onFailed={failed} onStart={() => setNotice(null)} onOutdated={refresh} />
               : status === 'OPEN' && !severity && !only ? <NothingOpen onLeave={() => heading.current?.focus()} />
                 : <p className="muted">{severity ? 'Nenhuma divergência com esta situação e gravidade.' : 'Nenhuma divergência nesta situação.'}</p>}
           </section>
@@ -321,13 +340,15 @@ interface DetailProps {
   chosen: boolean
   drafts: RefObject<Map<string, string>>
   onReady: (summary: string) => void
-  onDecided: (finding: Finding, as: Decided) => void
+  onDecided: (finding: Finding, as: Decided, updated: Finding) => void
   onFailed: (finding: Finding, message: string) => void
+  /** Uma decisão nova começou: o aviso da anterior já não vale. */
+  onStart: () => void
   /** Alguém decidiu antes, ou a conferência mudou os valores. */
   onOutdated: () => void
 }
 
-function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onOutdated }: DetailProps) {
+function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onStart, onOutdated }: DetailProps) {
   const canEdit = useCanEdit()
   const [conflict, setConflict] = useState(false)
   const history = useQuery({ queryKey: ['findings', 'one', id], queryFn: () => get<FindingHistory>(`/findings/${id}`) })
@@ -390,7 +411,7 @@ function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onOu
       {finding.status !== status && <p>Saiu desta lista: agora está {STATUS_NAME[finding.status]}.</p>}
       {finding.status !== 'RESOLVED' && canEdit && (
         <Decision finding={finding} drafts={drafts} onDecided={onDecided} onFailed={onFailed}
-          onStart={() => setConflict(false)} onOutdated={() => { setConflict(true); onOutdated() }} />
+          onStart={() => { setConflict(false); onStart() }} onOutdated={() => { setConflict(true); onOutdated() }} />
       )}
       {finding.status === 'OPEN' && !canEdit && (
         <p className="muted">Sua conta só consulta. Uma conta de analista pode reconhecer ou descartar esta divergência.</p>
@@ -456,7 +477,7 @@ function Decision({ finding, drafts, onDecided, onFailed, onStart, onOutdated }:
     mutationFn: ({ action, comment }: { action: 'acknowledge' | 'dismiss'; comment?: string }) =>
       post<Finding>(`/findings/${finding.id}/${action}`, { version: finding.version, comment }),
     onMutate: onStart,
-    onSuccess: (_, { action }) => onDecided(finding, action === 'dismiss' ? 'DISMISSED' : 'ACKNOWLEDGED'),
+    onSuccess: (updated, { action }) => onDecided(finding, action === 'dismiss' ? 'DISMISSED' : 'ACKNOWLEDGED', updated),
     onError: (error) => {
       onFailed(finding, error.message)
       if (isConflict(error)) onOutdated()
