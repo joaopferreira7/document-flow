@@ -16,7 +16,7 @@ const invoice = {
   installments: [{ number: '001', dueDate: '2026-10-10', amount: 500 }, { number: '002', dueDate: '2026-11-10', amount: 500 }],
 } satisfies Invoice
 const order = {
-  id: 'p1', orderNumber: 'PC-2026-0042', expectedDeliveryDate: '2026-09-15', totalAmount: 945, supplier,
+  id: 'p1', orderNumber: 'PC-2026-0042', expectedDeliveryDate: '2026-09-15', totalAmount: 945, supplier, documentId: 'd2',
   items: [
     { id: 'pi1', lineNumber: 1, itemCode: 'MP-001', description: 'Parafuso M8 x 40 mm', unit: 'UN', quantity: 1000,
       unitPrice: 0.3, totalAmount: 300 },
@@ -24,7 +24,7 @@ const order = {
 } satisfies Order
 const payment = (over: Partial<Payment> = {}): Payment => ({
   id: 'g1', externalReference: 'PAG-2026-104', paymentDate: '2026-11-12', amount: 89.9, invoiceAccessKey: null,
-  invoiceNumber: 9999, companyId: 'c1', supplier, ...over,
+  invoiceNumber: 9999, companyId: 'c1', supplier, documentId: 'd3', ...over,
 })
 const finding = (ruleCode: string, expectedValue: string, actualValue: string, over: Partial<Finding> = {}): Finding => ({
   id: 'f1', ruleCode, severity: 'HIGH', status: 'OPEN', companyId: 'c1', invoiceId: null, purchaseOrderId: null,
@@ -107,7 +107,7 @@ test('order total compares each item when the invoices are known', () => {
   expect(view.impact).toBe('R$ 50,00 a mais')
   expect(view.rows).toEqual([
     { label: 'Parafuso M8 x 40 mm', left: 'R$ 300,00', right: 'R$ 350,00', wrong: true },
-    { label: 'Total', left: 'R$ 945,00', right: 'R$ 995,00', wrong: true },
+    { label: 'Total dos produtos', left: 'R$ 945,00', right: 'R$ 995,00', wrong: true },
   ])
 })
 

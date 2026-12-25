@@ -1,11 +1,17 @@
 import { type InfiniteData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ApiError, download, get, post } from '../api/client'
-import type { Finding, FindingEvent, FindingHistory, FindingStatus, Severity, Summary } from '../api/types'
+import type {
+  Finding, FindingEvent, FindingHistory, FindingStatus, Invoice, Page, Severity, Summary, Supplier,
+} from '../api/types'
 import { brief, describe, type Related, SEVERITIES, SEVERITY_NAME, SEVERITY_PLURAL } from '../findings/describe'
-import { type Batch, type Cursor, loadBatch, loadInvoice, loadRelated } from '../findings/load'
+import {
+  type Batch, type Cursor, isCaseKey, loadBatch, loadCaseFindings, loadCaseName, loadMembers, loadRelated, sourceOf,
+} from '../findings/load'
+import { downloadDocument } from '../documents'
 import { dateTime } from '../format'
+import { useRuns } from '../runs'
 import { useCanEdit } from '../session'
 import { useTitle } from '../title'
 
@@ -29,9 +35,14 @@ export function Findings() {
   const [params, setParams] = useSearchParams()
   const requested = params.get('situacao')
   const status: FindingStatus = requested === 'ACKNOWLEDGED' || requested === 'DISMISSED' ? requested : 'OPEN'
-  const severity = SEVERITIES.find((s) => s === params.get('gravidade')) ?? null
+  /** O caso que o painel abriu: um pedido, uma nota ou um pagamento. */
+  const asked = params.get('caso')
+  const only = isCaseKey(asked) ? asked : null
+  const severity = only ? null : SEVERITIES.find((s) => s === params.get('gravidade')) ?? null
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [announced, setAnnounced] = useState<{ id: string | null; text: string } | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [leaving, setLeaving] = useState<string | null>(null)
   const rows = useRef<HTMLDivElement>(null)
   const detail = useRef<HTMLElement>(null)
@@ -40,19 +51,20 @@ export function Findings() {
   /** Justificativas começadas, por divergência: trocar de item ou cancelar não joga o texto fora. */
   const drafts = useRef(new Map<string, string>())
 
-  const listKey = ['findings', 'list', status, severity]
   const list = useInfiniteQuery({
-    queryKey: listKey,
-    queryFn: ({ pageParam }) => loadBatch(status, pageParam, undefined, severity ? [severity] : undefined),
+    queryKey: ['findings', 'list', status, severity, only],
+    queryFn: ({ pageParam }) => (only ? loadCaseFindings(only, status)
+      : loadBatch(status, pageParam, undefined, severity ? [severity] : undefined)),
     initialPageParam: { severity: 0, page: 0 } as Cursor,
     getNextPageParam: (last) => last.next,
   })
   const findings = list.data?.pages.flatMap((p) => p.findings) ?? []
   const summary = useQuery({ queryKey: ['summary', status], queryFn: () => get<Summary>('/reports/summary', { status }) })
+  const caseName = useQuery({ queryKey: ['case', only], queryFn: () => loadCaseName(only as string), enabled: only !== null, staleTime: Infinity })
 
   // sem escolha, abre a primeira e fica nela: uma conferência nova não pode trocar a divergência sob os botões
   const chosen = params.get('id')
-  const view = `${status} ${severity}`
+  const view = `${status} ${severity} ${only}`
   const first = findings[0]?.id
   const [pinned, setPinned] = useState<{ view: string; id: string } | null>(null)
   if (first && pinned?.view !== view) setPinned({ view, id: first })
@@ -67,23 +79,27 @@ export function Findings() {
   const isShown = (id: string) => shown.current === `${view} ${id}` && detail.current !== null
     && getComputedStyle(detail.current).display !== 'none'
 
-  // a lista só traz o id da nota; o número vem à parte e fica guardado para o detalhe
-  const invoiceIds = [...new Set(findings.map((f) => f.invoiceId).filter((id): id is string => id !== null))]
-  const invoices = useQueries({
-    queries: invoiceIds.map((id) => ({ queryKey: ['invoice', id], queryFn: () => loadInvoice(id), staleTime: Infinity })),
+  // a lista só traz os ids; o número da nota e o fornecedor vêm do registro que a divergência cita
+  const paths = [...new Set(findings.map(sourceOf).filter((path) => path !== null))]
+  const sources = useQueries({
+    queries: paths.map((path) => ({
+      queryKey: ['source', path], queryFn: () => get<Partial<Invoice> & { supplier?: Supplier }>(path), staleTime: Infinity,
+    })),
   })
-  const numbers = new Map(invoiceIds.map((id, index) => [id, invoices[index]?.data?.number]))
-  const summarize = (finding: Finding) => brief(finding, finding.invoiceId ? numbers.get(finding.invoiceId) : undefined)
+  const records = new Map(paths.map((path, index) => [path, sources[index]?.data]))
+  const recordOf = (finding: Finding) => records.get(sourceOf(finding) ?? '')
+  const summarize = (finding: Finding) => brief(finding, finding.invoiceId ? recordOf(finding)?.number : undefined)
 
   const exportCsv = useMutation({
     mutationFn: () => download('/reports/findings.csv', 'divergencias.csv', { status, severity }),
   })
 
-  const go = (to: { id?: string | null; status?: FindingStatus; severity?: Severity | null }, replace = false) => {
-    const next = { id: null, status, severity, ...to }
+  const go = (to: { id?: string | null; status?: FindingStatus; severity?: Severity | null; only?: string | null }, replace = false) => {
+    const next = { id: null, status, severity, only, ...to }
     setParams({
       ...(next.status === 'OPEN' ? {} : { situacao: next.status }),
       ...(next.severity ? { gravidade: next.severity } : {}),
+      ...(next.only ? { caso: next.only } : {}),
       ...(next.id ? { id: next.id } : {}),
     }, { replace })
   }
@@ -91,6 +107,7 @@ export function Findings() {
   const pick = (id: string) => {
     setNotice(null)
     bring.current = 'show'
+    setAnnounced(null)
     if (id !== chosen) go({ id })
   }
 
@@ -104,12 +121,15 @@ export function Findings() {
    * Espera o conteúdo, porque antes dele a página é curta demais para rolar até lá. No celular a lista some e o
    * foco precisa ir junto; no computador ele fica na linha clicada, menos depois de uma decisão, que tira a linha.
    */
-  const showDetail = () => {
+  const showDetail = (summary: string) => {
     const wanted = bring.current
     bring.current = 'none'
     if (wanted === 'none' || !detail.current) return
     if (wanted === 'focus' || rows.current?.offsetParent === null) {
       detail.current.querySelector('h2')?.focus({ preventScroll: true })
+    } else {
+      // o foco ficou na lista: quem não vê a tela precisa ouvir o que abriu
+      setAnnounced({ id: selected, text: summary })
     }
     const { top } = detail.current.getBoundingClientRect()
     if (top < 0 || top > window.innerHeight / 2) detail.current.scrollIntoView()
@@ -191,23 +211,28 @@ export function Findings() {
   return (
     <main className={chosen && list.data ? 'reading' : undefined}>
       <div className="head">
-        <h1>Divergências</h1>
+        <h1 ref={heading} tabIndex={-1}>Divergências</h1>
         <div className="actions">
           <label className="small" htmlFor="situation">Situação</label>
           <select id="situation" value={status} onChange={(e) => { setNotice(null); go({ status: e.target.value as FindingStatus }) }}>
             {Object.entries(FILTERS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select>
-          <button type="button" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Exportar CSV</button>
+          {!only && <button type="button" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Exportar CSV</button>}
         </div>
       </div>
-      <div className="severities" role="group" aria-label="Gravidade">
+      {only ? (
+        <p className="only">
+          Só as divergências {caseName.data ?? 'do caso escolhido'}.
+          <button type="button" className="link" onClick={() => { setNotice(null); heading.current?.focus(); go({ only: null }) }}>Mostrar todas</button>
+        </p>
+      ) : <div className="severities" role="group" aria-label="Gravidade">
         {choices.map(([value, name, total]) => (
           <button key={name} type="button" aria-pressed={value === severity}
             onClick={() => { setNotice(null); go({ severity: value }) }}>
             {name}{total !== undefined && <> <b>{total}</b></>}
           </button>
         ))}
-      </div>
+      </div>}
       {(list.error ?? exportCsv.error) && <p className="error" role="alert">{(list.error ?? exportCsv.error)?.message}</p>}
       {list.isPending && <p className="muted" role="status">Carregando…</p>}
       {list.data && (
@@ -222,6 +247,7 @@ export function Findings() {
                     className={finding.id === leaving ? 'leaving' : undefined} onClick={() => pick(finding.id)}>
                     <span><strong>{text.title}</strong><small className={finding.severity === 'CRITICAL' ? 'critical' : undefined}>{SEVERITY_NAME[finding.severity]}</small></span>
                     <span className="small"><span>{text.place}</span><span>{text.difference}</span></span>
+                    <span className="small">{recordOf(finding)?.supplier?.legalName}</span>
                   </button>
                 )
               })}
@@ -236,6 +262,7 @@ export function Findings() {
             {chosen && (
               <button type="button" className="back" onClick={() => { setNotice(null); go({}, true) }}>Voltar à lista</button>
             )}
+            <p className="unseen" role="status">{announced?.id === selected ? announced?.text : ''}</p>
             <div className="decided">
               <span role="status">{notice?.text}</span>
               {notice?.decision && <button type="button" className="link" onClick={() => notice.decision && review(notice.decision)}>Rever</button>}
@@ -243,11 +270,47 @@ export function Findings() {
             {selected
               ? <Detail key={selected} id={selected} status={status} chosen={chosen !== null} drafts={drafts}
                   onReady={showDetail} onDecided={decided} onFailed={failed} onOutdated={refresh} />
-              : <p className="muted">{severity ? 'Nenhuma divergência com esta situação e gravidade.' : 'Nenhuma divergência nesta situação.'}</p>}
+              : status === 'OPEN' && !severity && !only ? <NothingOpen onLeave={() => heading.current?.focus()} />
+                : <p className="muted">{severity ? 'Nenhuma divergência com esta situação e gravidade.' : 'Nenhuma divergência nesta situação.'}</p>}
           </section>
         </div>
       )}
     </main>
+  )
+}
+
+/** Sem nada aberto há dois casos opostos: tudo foi tratado, ou ainda não chegou nada para conferir. */
+function NothingOpen({ onLeave }: { onLeave: () => void }) {
+  const canEdit = useCanEdit()
+  const documents = useQuery({ queryKey: ['documents', 'count'], queryFn: () => get<Page<unknown>>('/documents', { size: 1 }) })
+  const { running, last } = useRuns()
+  if (documents.isPending) return <p className="muted" role="status">Carregando…</p>
+  if (documents.error) return <p className="error" role="alert">{documents.error.message}</p>
+  if (documents.data.totalElements === 0) {
+    return (
+      <div className="empty">
+        <p>Nenhum documento chegou ainda, então não há o que conferir.</p>
+        <Link to="/documentos">{canEdit ? 'Enviar documentos' : 'Ver documentos'}</Link>
+      </div>
+    )
+  }
+  if (running) return <p className="muted" role="status">Conferindo…</p>
+  // sem uma conferência que deu certo, a lista vazia não prova nada
+  if (last?.status !== 'SUCCEEDED') {
+    return (
+      <div className="empty">
+        <p>{last?.finishedAt ? `A última conferência falhou: ${dateTime(last.finishedAt)}. Pode haver divergências que ela não encontrou.`
+          : 'Os documentos chegaram, mas nenhuma conferência terminou ainda.'}</p>
+        <Link to="/">Ir para o painel</Link>
+      </div>
+    )
+  }
+  return (
+    <div className="empty">
+      <h2>Nenhuma divergência aberta</h2>
+      {last.finishedAt && <p className="muted">Última conferência: {dateTime(last.finishedAt)}</p>}
+      <Link to="?situacao=ACKNOWLEDGED" onClick={onLeave}>Ver as reconhecidas</Link>
+    </div>
   )
 }
 
@@ -257,7 +320,7 @@ interface DetailProps {
   status: FindingStatus
   chosen: boolean
   drafts: RefObject<Map<string, string>>
-  onReady: () => void
+  onReady: (summary: string) => void
   onDecided: (finding: Finding, as: Decided) => void
   onFailed: (finding: Finding, message: string) => void
   /** Alguém decidiu antes, ou a conferência mudou os valores. */
@@ -277,7 +340,15 @@ function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onOu
     placeholderData: (previous) => previous,
   })
   const ready = finding !== undefined && !related.isPending
-  const announce = useEffectEvent(onReady)
+  const byPerson = ready && history.data?.events.some((e) => e.actorUserId)
+  const members = useQuery({
+    queryKey: ['members'], queryFn: loadMembers, enabled: Boolean(byPerson), staleTime: 60_000,
+  })
+  const nameOf = (userId: string | null) => userId && members.data?.find((m) => m.userId === userId)?.fullName
+  const announce = useEffectEvent(() => {
+    const { title, sentence } = describe(finding as Finding, related.data ?? {})
+    onReady(`${title}. ${sentence}`)
+  })
   useEffect(() => {
     if (ready) announce()
   }, [ready, chosen])
@@ -296,14 +367,23 @@ function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onOu
         <p>{view.sentence}</p>
         {supplier && <p className="small">{supplier.legalName}, <span className="nowrap">{supplier.taxIdFormatted}</span></p>}
       </div>
-      <table className="compare" aria-label="Comparação">
-        <thead><tr><th scope="col">Campo</th><th scope="col">{view.left}</th><th scope="col">{view.right}</th></tr></thead>
-        <tbody>
+      {/* os papéis vão escritos porque no celular as linhas viram grade, e o navegador deixaria de ver uma tabela */}
+      <table className="compare" role="table" aria-label="Comparação">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Campo</th><th role="columnheader" scope="col">{view.left}</th><th role="columnheader" scope="col">{view.right}</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
           {view.rows.map((row, index) => (
-            <tr key={index}><th scope="row">{row.label}</th><td>{row.left}</td><td className={row.wrong ? 'wrong' : undefined}>{row.right}</td></tr>
+            <tr key={index} role="row">
+              <th role="rowheader" scope="row">{row.label}</th><td role="cell">{row.left}</td>
+              <td role="cell" className={row.wrong ? 'wrong' : undefined}>{row.wrong && <><span className="unseen">Não confere:</span>{' '}</>}{row.right}</td>
+            </tr>
           ))}
         </tbody>
       </table>
+      <Files files={records.files ?? []} />
       {conflict && (
         <p className="error" role="alert">A divergência mudou enquanto estava aberta. A tela foi atualizada: confira de novo antes de decidir.</p>
       )}
@@ -317,9 +397,25 @@ function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onOu
       )}
       <ol className="events">
         {history.data?.events.filter((e) => e.action !== 'UPDATED').map((event, index) => (
-          <li key={index}>{EVENT_NAME[event.action]} em {dateTime(event.occurredAt)}{event.comment && <>: {event.comment}</>}</li>
+          <li key={index}>{EVENT_NAME[event.action]}{nameOf(event.actorUserId) && ` por ${nameOf(event.actorUserId)}`} em {dateTime(event.occurredAt)}{event.comment && <>: {event.comment}</>}</li>
         ))}
       </ol>
+    </div>
+  )
+}
+
+function Files({ files }: { files: NonNullable<Related['files']> }) {
+  const fetchFile = useMutation({ mutationFn: downloadDocument })
+  if (files.length === 0) return null
+  return (
+    <div>
+      <div className="files" role="group" aria-label="Baixar os originais">
+        <span className="small">Baixar:</span>
+        {files.map(({ documentId, name }) => (
+          <button key={documentId} type="button" className="link" disabled={fetchFile.isPending} onClick={() => fetchFile.mutate(documentId)}>{name}</button>
+        ))}
+      </div>
+      {fetchFile.error && <p className="error" role="alert">{fetchFile.error.message}</p>}
     </div>
   )
 }

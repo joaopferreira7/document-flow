@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { get, post } from '../api/client'
-import type { Invoice, Page, Run, Summary } from '../api/types'
+import type { DocumentFile, Invoice, Page, Run, Summary } from '../api/types'
 import { loadPending, TYPE_NAME } from '../documents'
 import { brief, SEVERITY_PLURAL } from '../findings/describe'
 import { type Case, loadCases } from '../findings/load'
@@ -16,15 +16,18 @@ export function Dashboard() {
   const documents = useQuery({ queryKey: ['documents', 'count'], queryFn: () => get<Page<unknown>>('/documents', { size: 1 }) })
   const cases = useQuery({ queryKey: ['findings', 'cases'], queryFn: loadCases })
   const pending = useQuery({ queryKey: ['documents', 'pending'], queryFn: loadPending })
+  const canEdit = useCanEdit()
+  const nothingYet = documents.data?.totalElements === 0 && summary.data?.total === 0
   const error = summary.error ?? documents.error ?? cases.error ?? pending.error
 
   return (
     <main>
       <div className="head">
-        <h1>{summary.data ? plural(summary.data.total, 'divergência aberta', 'divergências abertas') : 'Painel'}</h1>
-        <LastRun />
+        <h1>{nothingYet ? 'Comece pelos documentos' : summary.data ? plural(summary.data.total, 'divergência aberta', 'divergências abertas') : 'Painel'}</h1>
+        {!nothingYet && <LastRun />}
       </div>
       {error && <p className="error" role="alert">{error.message}</p>}
+      {nothingYet ? <FirstSteps canEdit={canEdit} /> : <>
 
       <dl className="figures" aria-label="Divergências por gravidade">
         {(summary.data?.bySeverity ?? []).map((s) => (
@@ -55,7 +58,7 @@ export function Dashboard() {
         )}
       </section>
 
-      {!!pending.data?.length && (
+      {!!pending.data?.items.length && (
         <section>
           <h2>Documentos com pendência</h2>
           <table className="list" aria-label="Documentos com pendência">
@@ -63,23 +66,45 @@ export function Dashboard() {
               <tr><th scope="col" style={{ width: '42%' }}>Arquivo</th><th scope="col" style={{ width: '21%' }}>Tipo</th><th scope="col">Pendência</th></tr>
             </thead>
             <tbody>
-              {pending.data.map(({ document, note }) => (
+              {pending.data.items.map(({ document, note }) => (
                 <tr key={document.id}>
-                  <th scope="row" data-label="Arquivo"><div>{document.originalFilename}</div></th>
+                  <th scope="row" data-label="Arquivo"><div><Link to={filteredLike(document)}>{document.originalFilename}</Link></div></th>
                   <td data-label="Tipo"><div>{TYPE_NAME[document.type]}</div></td>
                   <td data-label="Pendência">
                     <div className={document.status === 'PROCESSED' ? undefined : 'alert'}>
                       {document.status === 'REJECTED' ? `Rejeitado: ${note ?? 'sem motivo informado'}`
-                        : document.status === 'FAILED' ? 'Falhou no processamento' : note}
+                        : document.status === 'FAILED' ? `Falhou no processamento${note ? `: ${note}` : ''}` : note}
                     </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {pending.data.partial && <p className="small">Há mais documentos com pendência. <Link to="/documentos">Ver todos os documentos</Link></p>}
         </section>
       )}
+      </>}
     </main>
+  )
+}
+
+/** A lista de documentos já filtrada para o que este tem de errado. */
+const filteredLike = (document: DocumentFile) =>
+  document.status === 'PROCESSED' ? `/documentos?tipo=${document.type}` : `/documentos?situacao=${document.status}`
+
+/** Zero divergências sem nenhum documento não quer dizer que está tudo certo. */
+function FirstSteps({ canEdit }: { canEdit: boolean }) {
+  return (
+    <section className="empty">
+      <p>Nada foi conferido ainda. A conferência compara três coisas:</p>
+      <ul className="steps">
+        <li><b>Pedidos de compra</b>, em CSV</li>
+        <li><b>Notas fiscais</b>, no XML da NF-e</li>
+        <li><b>Pagamentos</b>, em CSV</li>
+      </ul>
+      <p className="muted">Ela roda sozinha quando os documentos chegam. Os modelos de CSV estão na tela de documentos.</p>
+      <Link className="button" to="/documentos">{canEdit ? 'Enviar documentos' : 'Ver documentos'}</Link>
+    </section>
   )
 }
 
@@ -109,7 +134,9 @@ function CaseRow({ item }: { item: Case }) {
         <div>
           {item.paymentCount === 0 ? 'Nada pago' : (
             <>
-              <span className={invoices.length > 0 && item.paid > item.invoiced ? 'wrong' : undefined}>{fromCents(item.paid)}</span>
+              <span className={invoices.length > 0 && item.paid > item.invoiced ? 'wrong' : undefined}>
+                {invoices.length > 0 && item.paid > item.invoiced && <><span className="unseen">Acima da nota:</span>{' '}</>}{fromCents(item.paid)}
+              </span>
               <small>{payment?.externalReference ?? plural(item.paymentCount, 'pagamento', 'pagamentos')}</small>
             </>
           )}
@@ -117,7 +144,7 @@ function CaseRow({ item }: { item: Case }) {
       </td>
       <td data-label="O que não confere">
         <div>
-          <Link to={`/divergencias?id=${findings[0]?.id}`}>{plural(findings.length, 'divergência', 'divergências')}</Link>
+          <Link to={`/divergencias?caso=${item.key}`}>{plural(findings.length, 'divergência', 'divergências')}</Link>
           <small>{titles.map((t, i) => (i ? t.charAt(0).toLowerCase() + t.slice(1) : t)).join(', ')}</small>
         </div>
       </td>
@@ -138,8 +165,9 @@ function LastRun() {
   const busy = running || start.isPending
   return (
     <div className="actions">
+      {start.error && <span className="error" role="alert">{start.error.message}</span>}
       <span className="small" role="status">
-        {start.error ? start.error.message
+        {start.error ? ''
           : busy ? 'Conferindo…'
             : last?.finishedAt ? `${last.status === 'FAILED' ? 'A última conferência falhou' : 'Última conferência'}: ${dateTime(last.finishedAt)}` : ''}
       </span>

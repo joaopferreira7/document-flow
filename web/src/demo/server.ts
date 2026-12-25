@@ -13,9 +13,11 @@ export async function recordedApi(url: string, init: RequestInit = {}): Promise<
 
   switch (path) {
     case '/findings':
-      return paged(recorded.findings, query, ['status', 'severity'])
+      return paged(recorded.findings, query, ['status', 'severity', 'invoiceId', 'purchaseOrderId', 'paymentId'])
     case '/documents':
       return paged(recorded.documents, query, ['status', 'type'])
+    case '/members':
+      return paged(recorded.members, query, [])
     case '/invoices':
       return paged(recorded.invoices, query, ['accessKey'])
     case '/links/invoice-orders':
@@ -36,6 +38,7 @@ export async function recordedApi(url: string, init: RequestInit = {}): Promise<
   if (resource === 'csv-templates') return csv(recorded.templates, id)
   if (resource === 'documents') {
     if (part === 'issues') return paged(find<unknown[]>(recorded.issues, id) ?? [], query, [])
+    if (part === 'content') return file(find<string>(recorded.files, id))
     return one(recorded.documents.find((d) => d.id === id))
   }
   const records = {
@@ -84,6 +87,12 @@ function csv(files: object, name: string, severity: string | null = null): Respo
   const text = severity === null ? whole
     : whole?.split('\r\n').filter((row, index) => index === 0 || row === '' || row.startsWith(`"${severity}"`)).join('\r\n')
   return text === undefined ? problem(404, 'Arquivo não encontrado.') : new Response(text, { headers: { 'Content-Type': 'text/csv; charset=utf-8' } })
+}
+
+/** Os arquivos de samples/, guardados em base64 porque dois são PDF. */
+function file(base64: string | undefined): Response {
+  return base64 === undefined ? problem(404, 'Arquivo não encontrado.')
+    : new Response(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)))
 }
 
 const problem = (status: number, detail: string): Response => Response.json({ detail }, { status })

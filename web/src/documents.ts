@@ -1,4 +1,4 @@
-import { get } from './api/client'
+import { download, get } from './api/client'
 import type { CsvType, DocumentFile, DocumentStatus, DocumentType, InvoiceSummary, Page } from './api/types'
 import { invoiceNumberOf } from './format'
 
@@ -37,17 +37,34 @@ export function noteOf(document: DocumentFile, missingXml: ReadonlySet<string>):
   return missingXml.has(document.relatedAccessKey) ? `Falta o XML da nota ${number}` : `Nota ${number}`
 }
 
+/** O arquivo como chegou, com o nome que tinha. */
+export async function downloadDocument(id: string): Promise<void> {
+  const { originalFilename } = await get<DocumentFile>(`/documents/${id}`)
+  await download(`/documents/${id}/content`, originalFilename)
+}
+
+const PENDING = 10
+
+export interface Pending {
+  items: { document: DocumentFile; note: string | null }[]
+  /** Há mais do que cabe aqui. */
+  partial: boolean
+}
+
 /** Documentos que esperam alguém: rejeitados, falhos e DANFEs sem XML. */
-export async function loadPending(): Promise<{ document: DocumentFile; note: string | null }[]> {
+export async function loadPending(): Promise<Pending> {
   const list = (params: Record<string, string>) => get<Page<DocumentFile>>('/documents', { ...params, size: 20 })
   const [failed, rejected, danfes] = await Promise.all([
     list({ status: 'FAILED' }), list({ status: 'REJECTED' }), list({ type: 'DANFE_PDF', status: 'PROCESSED' }),
   ])
   const missing = await loadMissingXml(danfes.content)
   const withoutXml = danfes.content.filter((d) => d.relatedAccessKey && missing.has(d.relatedAccessKey))
-  return [...failed.content, ...rejected.content, ...withoutXml]
-    .slice(0, 10)
-    .map((document) => ({ document, note: noteOf(document, missing) }))
+  const found = [...failed.content, ...rejected.content, ...withoutXml]
+  return {
+    items: found.slice(0, PENDING).map((document) => ({ document, note: noteOf(document, missing) })),
+    // os DANFEs não entram na conta: ter muitos não quer dizer que falta o XML de algum
+    partial: found.length > PENDING || failed.totalPages > 1 || rejected.totalPages > 1,
+  }
 }
 
 /** A API precisa saber o que o CSV traz. O cabeçalho do modelo já diz; se não disser, a tela pergunta. */

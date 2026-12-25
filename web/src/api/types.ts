@@ -45,6 +45,8 @@ export interface Finding {
 
 export interface FindingEvent {
   action: 'OPENED' | 'UPDATED' | 'REOPENED' | 'RESOLVED' | 'ACKNOWLEDGED' | 'DISMISSED'
+  /** Nulo quando foi a conferência. */
+  actorUserId: string | null
   comment: string | null
   occurredAt: string
 }
@@ -52,6 +54,11 @@ export interface FindingEvent {
 export interface FindingHistory {
   finding: Finding
   events: FindingEvent[]
+}
+
+export interface Member {
+  userId: string
+  fullName: string
 }
 
 export interface Supplier {
@@ -78,6 +85,7 @@ export interface Order {
   expectedDeliveryDate: string | null
   totalAmount: number
   supplier: Supplier
+  documentId: string
   items: OrderItem[]
 }
 
@@ -118,6 +126,7 @@ export interface Payment {
   invoiceNumber: number | null
   companyId: string
   supplier: Supplier
+  documentId: string
 }
 
 export interface OrderLink {
