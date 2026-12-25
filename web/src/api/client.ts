@@ -146,6 +146,11 @@ export async function post<T>(path: string, body?: unknown): Promise<T> {
   return (await request(path, init)).json()
 }
 
+/** A API responde sem corpo. */
+export async function remove(path: string): Promise<void> {
+  await request(path, { method: 'DELETE' })
+}
+
 export async function upload<T>(path: string, file: File, params: Params = {}): Promise<T> {
   const body = new FormData()
   body.set('file', file)

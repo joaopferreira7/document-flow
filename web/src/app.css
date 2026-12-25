@@ -224,6 +224,18 @@ td.wrong { font-weight: 600; }
 .decided .link { min-height: 44px; }
 .decision { display: grid; gap: 12px; }
 .decision ul { display: grid; gap: 4px; max-width: 64ch; }
+.linking { display: grid; gap: 14px; }
+.linking:focus { outline: none; }
+.linking > button { justify-self: start; }
+.linking[role='group'] { padding: 16px; border: 1px solid var(--ink); }
+.linking h3 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.linking small { display: block; }
+.search { display: grid; gap: 6px; }
+.search input { flex: 1 1 160px; width: auto; min-width: 0; max-width: 260px; }
+.options { border-top: 1px solid var(--line); }
+.options li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.options span { min-width: 0; overflow-wrap: anywhere; }
+.options strong { font-weight: 600; }
 .detail { display: flex; flex-direction: column; gap: 20px; animation: enter 0.14s ease-out; }
 .detail-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
 .detail h2 { font-size: 1.75rem; font-weight: 800; font-stretch: 114%; }
