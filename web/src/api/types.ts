@@ -79,13 +79,17 @@ export interface OrderItem {
   totalAmount: number
 }
 
-export interface Order {
+export interface OrderSummary {
   id: string
   orderNumber: string
+  issueDate: string
   expectedDeliveryDate: string | null
   totalAmount: number
   supplier: Supplier
   documentId: string
+}
+
+export interface Order extends OrderSummary {
   items: OrderItem[]
 }
 
@@ -130,17 +134,21 @@ export interface Payment {
 }
 
 export interface OrderLink {
+  id: string
   invoiceId: string
   purchaseOrderId: string
 }
 
 export interface ItemLink {
+  id: string
   invoiceId: string
+  purchaseOrderId: string
   invoiceItemId: string
   purchaseOrderItemId: string
 }
 
 export interface PaymentLink {
+  id: string
   paymentId: string
   invoiceId: string
   allocatedAmount: number

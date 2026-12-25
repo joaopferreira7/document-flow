@@ -309,7 +309,7 @@ const CATALOG: Record<string, Rule> = {
     title: () => 'Nota sem pedido',
     place: (c) => c.invoiceName,
     difference: () => 'Sem pedido',
-    sentence: () => 'A nota não informa de qual pedido é e não está ligada a nenhum.',
+    sentence: () => 'A nota não está ligada a nenhum pedido.',
     left: () => 'Esperado',
     right: (c) => c.invoiceName,
     rows: (c) => present([
@@ -353,14 +353,14 @@ const CATALOG: Record<string, Rule> = {
     sentence: (c) => {
       if (!c.payment) return 'O pagamento não está ligado a nenhuma nota.'
       const cited = citedInvoice(c)
-      return cited ? `O pagamento cita a nota ${cited}, que não está no sistema.` : 'O pagamento não informa de qual nota é.'
+      return cited ? `O pagamento cita a nota ${cited}, mas não está ligado a nenhuma.` : 'O pagamento não informa de qual nota é.'
     },
     left: () => 'Esperado',
     right: (c) => (c.details.reference ? `Pagamento ${c.details.reference}` : 'Pagamento'),
     rows: (c) => {
       const cited = citedInvoice(c)
       return present([
-        wrong('Nota', 'Nota recebida', cited ? `${cited}, não encontrada` : 'Nenhuma'),
+        wrong('Nota', 'Nota ligada ao pagamento', cited ? `${cited}, não ligada` : 'Nenhuma'),
         c.details.paymentDate !== undefined && same('Data', null, day(c.details.paymentDate)),
         same('Valor', null, money(c.actual)),
       ])

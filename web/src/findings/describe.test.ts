@@ -16,7 +16,7 @@ const invoice = {
   installments: [{ number: '001', dueDate: '2026-10-10', amount: 500 }, { number: '002', dueDate: '2026-11-10', amount: 500 }],
 } satisfies Invoice
 const order = {
-  id: 'p1', orderNumber: 'PC-2026-0042', expectedDeliveryDate: '2026-09-15', totalAmount: 945, supplier, documentId: 'd2',
+  id: 'p1', orderNumber: 'PC-2026-0042', issueDate: '2026-09-01', expectedDeliveryDate: '2026-09-15', totalAmount: 945, supplier, documentId: 'd2',
   items: [
     { id: 'pi1', lineNumber: 1, itemCode: 'MP-001', description: 'Parafuso M8 x 40 mm', unit: 'UN', quantity: 1000,
       unitPrice: 0.3, totalAmount: 300 },
@@ -118,7 +118,7 @@ test('payment without invoice names the invoice it cites', () => {
     paymentId: 'g1', details: { reference: 'PAG-2026-104', paymentDate: '2026-11-12' },
   })
 
-  expect(describe(f, { payment: payment() }).sentence).toBe('O pagamento cita a nota 9999, que não está no sistema.')
+  expect(describe(f, { payment: payment() }).sentence).toBe('O pagamento cita a nota 9999, mas não está ligado a nenhuma.')
   expect(describe(f, { payment: payment({ invoiceNumber: null }) }).sentence).toBe('O pagamento não informa de qual nota é.')
 })
 

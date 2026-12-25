@@ -131,7 +131,7 @@ function CaseRow({ item }: { item: Case }) {
         <div>
           {invoices.length > 0
             ? <>{fromCents(item.invoiced)}<small>{invoiceNames(invoices)}</small></>
-            : <span className="alert">{cited ? `Nota ${cited} não encontrada` : 'Sem nota'}</span>}
+            : <span className="alert">{cited ? `Nota ${cited} não ligada` : 'Sem nota'}</span>}
         </div>
       </td>
       <td data-label="Pago">

@@ -9,11 +9,13 @@ import { brief, describe, type Related, SEVERITIES, SEVERITY_NAME, SEVERITY_PLUR
 import {
   type Batch, type Cursor, isCaseKey, loadBatch, loadCaseFindings, loadCaseName, loadMembers, loadRelated, sourceOf,
 } from '../findings/load'
+import { linkKindOf, type Undo, undoLink } from '../findings/links'
 import { downloadDocument } from '../documents'
 import { dateTime } from '../format'
-import { useRuns } from '../runs'
+import { expectRun, useRuns } from '../runs'
 import { useCanEdit } from '../session'
 import { useTitle } from '../title'
+import { Linking, type LinkingProps } from './Linking'
 
 const FILTERS: Partial<Record<FindingStatus, string>> = {
   OPEN: 'Abertas', ACKNOWLEDGED: 'Reconhecidas', DISMISSED: 'Descartadas',
@@ -28,6 +30,11 @@ interface Notice {
   text: string
   /** Ausente quando a decisão falhou: não há o que rever. */
   decision?: { id: string; status: Decided }
+  /** Um vínculo mudou: o resultado só vem com a próxima conferência. */
+  relinked?: boolean
+  /** Quando terminou a última conferência de antes da mudança: essa não vale. */
+  since?: string | null
+  undo?: Undo
 }
 
 export function Findings() {
@@ -207,11 +214,41 @@ export function Findings() {
     }, FADE)
   }
 
+  /** A divergência só sai da lista quando a conferência terminar; aqui o foco sai do formulário que fechou. */
+  const { running, last } = useRuns()
+  const since = useRef<string | null | undefined>(undefined)
+  const linkedNow = (finding: Finding, text: string, undo?: Undo) => {
+    setNotice({ text, relinked: true, since: since.current, undo })
+    if (!isShown(finding.id) || !detail.current) return
+    detail.current.querySelector('h2')?.focus({ preventScroll: true })
+    // o aviso e o Desfazer ficam no alto do detalhe
+    if (detail.current.getBoundingClientRect().top < 0) detail.current.scrollIntoView()
+    detail.current.scrollTop = 0
+  }
+  const undoing = useMutation({
+    mutationFn: ({ undo }: { undo: Undo; text: string }) => undoLink(undo),
+    onMutate: () => { since.current = last?.finishedAt },
+    onSuccess: async () => {
+      expectRun()
+      void queryClient.invalidateQueries({ queryKey: ['links'] })
+      await queryClient.invalidateQueries({ queryKey: ['runs'] })
+      // a pessoa pode já estar em outra coisa, até escrevendo uma justificativa
+      const active = document.activeElement
+      const free = !active || active === document.body || active.closest('.decided')
+      setNotice({ text: 'Vínculo desfeito.', relinked: true, since: since.current })
+      if (free) detail.current?.focus()
+    },
+    onError: (error, { undo, text }) => setNotice({ text: `${text} Não foi desfeito: ${error.message}`, undo }),
+  })
+  const progress = !notice?.relinked ? ''
+    : running || !last || last.finishedAt === notice.since ? ' Conferindo de novo…'
+      : last.status === 'FAILED' ? ' A conferência falhou: peça outra no painel.' : ' Conferência feita.'
+
   /** Com a divergência na tela, o erro aparece junto dos botões; se a pessoa já saiu dela, aparece aqui. */
-  const failed = (finding: Finding, message: string) => {
+  const failed = (finding: Finding, message: string, what = 'Não foi decidida') => {
     if (isShown(finding.id)) return
     const { title, place } = summarize(finding)
-    setNotice({ text: `Não foi decidida: ${title}, ${place}. ${message}` })
+    setNotice({ text: `${what}: ${title}, ${place}. ${message}` })
   }
 
   const refresh = () => {
@@ -283,12 +320,14 @@ export function Findings() {
             )}
             <p className="unseen" role="status">{announced?.id === selected ? announced?.text : ''}</p>
             <div className="decided">
-              <span role="status">{notice?.text}</span>
+              <span role="status">{notice && notice.text + progress}</span>
               {notice?.decision && <button type="button" className="link" onClick={() => notice.decision && review(notice.decision)}>Rever</button>}
+              {notice?.undo && <button type="button" className="link" disabled={undoing.isPending} onClick={() => notice.undo && undoing.mutate({ undo: notice.undo, text: notice.text })}>Desfazer</button>}
             </div>
             {selected
               ? <Detail key={selected} id={selected} status={status} chosen={chosen !== null} drafts={drafts}
-                  onReady={showDetail} onDecided={decided} onFailed={failed} onStart={() => setNotice(null)} onOutdated={refresh} />
+                  onReady={showDetail} onDecided={decided} onFailed={failed} onLinked={linkedNow}
+                  onLinkFailed={(finding, message) => failed(finding, message, 'O vínculo não mudou')} onStart={() => { since.current = last?.finishedAt; setNotice(null) }} onOutdated={refresh} />
               : status === 'OPEN' && !severity && !only ? <NothingOpen onLeave={() => heading.current?.focus()} />
                 : <p className="muted">{severity ? 'Nenhuma divergência com esta situação e gravidade.' : 'Nenhuma divergência nesta situação.'}</p>}
           </section>
@@ -342,13 +381,15 @@ interface DetailProps {
   onReady: (summary: string) => void
   onDecided: (finding: Finding, as: Decided, updated: Finding) => void
   onFailed: (finding: Finding, message: string) => void
+  onLinked: LinkingProps['onLinked']
+  onLinkFailed: LinkingProps['onFailed']
   /** Uma decisão nova começou: o aviso da anterior já não vale. */
   onStart: () => void
   /** Alguém decidiu antes, ou a conferência mudou os valores. */
   onOutdated: () => void
 }
 
-function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onStart, onOutdated }: DetailProps) {
+function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onLinked, onLinkFailed, onStart, onOutdated }: DetailProps) {
   const canEdit = useCanEdit()
   const [conflict, setConflict] = useState(false)
   const history = useQuery({ queryKey: ['findings', 'one', id], queryFn: () => get<FindingHistory>(`/findings/${id}`) })
@@ -409,6 +450,9 @@ function Detail({ id, status, chosen, drafts, onReady, onDecided, onFailed, onSt
         <p className="error" role="alert">A divergência mudou enquanto estava aberta. A tela foi atualizada: confira de novo antes de decidir.</p>
       )}
       {finding.status !== status && <p>Saiu desta lista: agora está {STATUS_NAME[finding.status]}.</p>}
+      {finding.status !== 'RESOLVED' && canEdit && (
+        <Linking finding={finding} records={records} onStart={onStart} onLinked={onLinked} onFailed={onLinkFailed} />
+      )}
       {finding.status !== 'RESOLVED' && canEdit && (
         <Decision finding={finding} drafts={drafts} onDecided={onDecided} onFailed={onFailed}
           onStart={() => { setConflict(false); onStart() }} onOutdated={() => { setConflict(true); onOutdated() }} />
@@ -516,7 +560,7 @@ function Decision({ finding, drafts, onDecided, onFailed, onStart, onOutdated }:
         <>
           <div className="actions">
             {finding.status !== 'ACKNOWLEDGED' && (
-              <button type="button" className="primary" disabled={busy} onClick={() => decide.mutate({ action: 'acknowledge' })}>Reconhecer</button>
+              <button type="button" className={linkKindOf(finding) ? undefined : 'primary'} disabled={busy} onClick={() => decide.mutate({ action: 'acknowledge' })}>Reconhecer</button>
             )}
             {finding.status !== 'DISMISSED' && (
               <button type="button" ref={open} disabled={busy} onClick={() => setDismissing(true)}>Descartar</button>
