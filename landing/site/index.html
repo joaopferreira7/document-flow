@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="site.css">
 <script src="film.js" defer></script>
 <script src="game.js" defer></script>
+<script src="scenes.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#ache">Pular a animação</a>
@@ -108,7 +109,7 @@
       <h2>Do arquivo ao erro apontado, em cinco passos.</h2>
       <ol>
         <li><h3>Envio</h3><p>XML da NF-e, planilhas CSV de pedidos e pagamentos, PDF do DANFE.</p></li>
-        <li><h3>Fila</h3><p>O arquivo entra na fila e a resposta volta na hora. Ninguém espera a leitura acabar.</p></li>
+        <li><h3>Fila</h3><p>O arquivo é guardado, um aviso entra na fila e a resposta volta na hora. Ninguém espera a leitura acabar.</p></li>
         <li><h3>Leitura</h3><p>Os dados são extraídos, validados e padronizados. O que veio errado é explicado linha a linha.</p></li>
         <li><h3>Conferência</h3><p>Dezoito regras comparam nota, pedido e pagamento.</p></li>
         <li><h3>Divergência</h3><p>Cada problema chega com a gravidade, o valor esperado e o encontrado. Uma pessoa decide.</p></li>
@@ -123,21 +124,72 @@
     </div>
   </section>
 
+  <section class="queue" id="fila">
+    <div class="track"><div class="stage">
+      <div class="queue-head">
+        <h2>A fila pode cair. <span class="if-live">Arranque o plugue.</span><span class="if-still">Nenhuma nota se perde.</span></h2>
+        <ol class="if-still">
+          <li>Cada nota que chega é guardada no banco. Pela fila passa só um aviso, com o id do trabalho.</li>
+          <li>Sem a fila, nenhum aviso parte. As notas continuam chegando e ficam guardadas.</li>
+          <li>Quando a fila volta, o sistema procura no banco o que ficou sem aviso e avisa.</li>
+        </ol>
+        <div class="if-live">
+          <p class="now" role="status"></p>
+          <button type="button" class="btn" id="plug">Arrancar o plugue</button>
+        </div>
+      </div>
+      <svg class="wires" viewBox="40 0 1345 580" aria-hidden="true">
+        <path class="cord" id="cord-in" d="M650 385C730 419 690 405 753 385"/>
+        <path class="cord" id="cord-out" d="M1080 385C1140 385 1140 470 1200 470"/>
+        <g id="slips"></g>
+        <g id="drawer" transform="translate(50 290)">
+          <g id="notes">
+            <g class="note done" transform="translate(16 -214)"><rect width="130" height="270"/><path class="rule" d="M14 100h102M14 116h66"/><rect class="band" y="136" width="130" height="46"/><text x="14" y="36">Nota</text><text class="num" x="14" y="78">1042</text><text class="state" x="14" y="168">Pronta</text></g>
+            <g class="note done" transform="translate(162 -214)"><rect width="130" height="270"/><path class="rule" d="M14 100h102M14 116h66"/><rect class="band" y="136" width="130" height="46"/><text x="14" y="36">Nota</text><text class="num" x="14" y="78">1043</text><text class="state" x="14" y="168">Pronta</text></g>
+            <g class="note done" transform="translate(308 -214)"><rect width="130" height="270"/><path class="rule" d="M14 100h102M14 116h66"/><rect class="band" y="136" width="130" height="46"/><text x="14" y="36">Nota</text><text class="num" x="14" y="78">1044</text><text class="state" x="14" y="168">Pronta</text></g>
+            <g class="note done" transform="translate(454 -214)"><rect width="130" height="270"/><path class="rule" d="M14 100h102M14 116h66"/><rect class="band" y="136" width="130" height="46"/><text x="14" y="36">Nota</text><text class="num" x="14" y="78">1045</text><text class="state" x="14" y="168">Pronta</text></g>
+          </g>
+          <rect class="solid" width="600" height="200"/>
+          <text class="big" x="28" y="72">Banco de dados</text><text x="28" y="112">PostgreSQL</text>
+          <rect class="handle" x="430" y="78" width="138" height="44" rx="22"/>
+        </g>
+        <g id="plug-art" transform="translate(821 385)">
+          <g transform="scale(1.25)">
+            <path class="prong" d="M50 -20h42M50 20h42"/>
+            <path class="body" d="M-55 -16h16l18 -26h60a16 16 0 0 1 16 16v52a16 16 0 0 1 -16 16h-60l-18 -26h-16z"/>
+          </g>
+        </g>
+        <g id="broker" transform="translate(890 265)">
+          <rect class="solid" width="190" height="240"/>
+          <text class="big" x="26" y="180">Fila</text><text x="26" y="214">RabbitMQ</text>
+          <circle class="light" cx="42" cy="42" r="14"/>
+        </g>
+        <g id="reader" transform="translate(1290 470)">
+          <g id="press" transform="translate(0 -46)"><path class="stamp-art" transform="scale(1.4)" d="M-58 0v-30h34q14 -26 6 -54a30 30 0 1 1 36 0q-8 28 6 54h34v30z"/></g>
+          <rect class="solid" x="-85" width="170" height="28"/>
+          <text class="big" x="0" y="78" text-anchor="middle">Leitura</text>
+        </g>
+      </svg>
+    </div></div>
+    <p class="proof">Há um teste que faz isto: ele para o RabbitMQ, envia três notas e confere que todas terminam processadas. <a href="https://github.com/joaopferreira7/document-flow/blob/main/src/test/java/com/documentflow/ingestion/PipelineIT.java">Ler o teste nothingIsLostWhileTheBrokerIsDown</a></p>
+  </section>
+
   <section class="via yellow" id="decisoes">
     <div class="in">
       <h2>O que eu escolhi, e o que deixei de fora.</h2>
       <dl class="choices">
-        <div><dt>Monólito modular <s>microsserviços</s></dt><dd>Um time e um deploy. As fronteiras entre os módulos são verificadas por teste, então separar depois continua possível.</dd></div>
-        <div><dt>Banco como fonte da verdade <s>publicar direto na fila</s></dt><dd>Salvar e publicar não cabem numa transação só. O banco guarda o trabalho e o RabbitMQ só avisa. Nenhum documento se perde.</dd></div>
-        <div><dt>CNPJ como texto <s>CNPJ como número</s></dt><dd>Desde julho de 2026 o CNPJ pode ter letras. Uma coluna numérica já nasceria quebrada.</dd></div>
-        <div><dt>Spring Boot 4.2 <s>Spring Boot 3.5</s></dt><dd>O 3.5 parou de receber correções gratuitas em junho de 2026. Projeto novo começa em versão com suporte.</dd></div>
+        <div><dt><b>Monólito modular</b> <span class="sr">em vez de</span> <s>microsserviços</s></dt><dd>Um time e um deploy. As fronteiras entre os módulos são verificadas por teste, então separar depois continua possível.</dd></div>
+        <div><dt><b>Banco como fonte da verdade</b> <span class="sr">em vez de</span> <s>publicar direto na fila</s></dt><dd>Salvar e publicar não cabem numa transação só. O banco guarda o trabalho e o RabbitMQ só avisa. Nenhum documento se perde.</dd></div>
+        <div><dt><b>CNPJ como texto</b> <span class="sr">em vez de</span> <s>CNPJ como número</s></dt><dd>Desde julho de 2026 o CNPJ pode ter letras. Uma coluna numérica já nasceria quebrada.</dd></div>
+        <div><dt><b>Spring Boot 4.2</b> <span class="sr">em vez de</span> <s>Spring Boot 3.5</s></dt><dd>O 3.5 parou de receber correções gratuitas em junho de 2026. Projeto novo começa em versão com suporte.</dd></div>
       </dl>
       <p><a href="https://github.com/joaopferreira7/document-flow/tree/main/docs">Ler a documentação completa</a></p>
     </div>
   </section>
 
-  <section class="via pink" id="roadmap">
-    <div class="in two">
+  <section class="pad" id="roadmap">
+    <div class="stub" aria-hidden="true"></div>
+    <div class="sheet"><div class="in two">
       <div>
         <h2>Feito em fases. Todas concluídas.</h2>
         <p>Cada fase só terminou com software funcionando e testes passando.</p>
@@ -150,6 +202,7 @@
         <h3>Feito com</h3>
         <p class="stack">Java 21, Spring Boot 4.2, Spring Security, PostgreSQL 18, Flyway, RabbitMQ 4, Docker Compose, JUnit, Testcontainers, OpenAPI, React e TypeScript.</p>
       </div>
+    </div>
     </div>
   </section>
 
