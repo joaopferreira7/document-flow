@@ -1,6 +1,6 @@
 import { get } from '../api/client'
 import type {
-  Finding, FindingStatus, Invoice, ItemLink, Order, OrderLink, Page, Payment, PaymentLink, Severity,
+  Finding, FindingStatus, Invoice, ItemLink, Member, Order, OrderLink, Page, Payment, PaymentLink, Severity,
 } from '../api/types'
 import { cents } from '../format'
 import { type Related, SEVERITIES } from './describe'
@@ -47,6 +47,60 @@ export async function loadBatch(
   return { findings, next: null }
 }
 
+/** Todas as páginas, para o que é pequeno: as notas de um pedido, os membros. */
+async function all<T>(path: string, params: Record<string, string>): Promise<T[]> {
+  const found: T[] = []
+  for (let page = 0, total = 1; page < total; page++) {
+    const result = await get<Page<T>>(path, { ...params, page, size: 100 })
+    found.push(...result.content)
+    total = result.totalPages
+  }
+  return found
+}
+
+export const loadMembers = () => all<Member>('/members', {})
+
+/** A chave de um caso do painel: `order:id`, `invoice:id` ou `payment:id`. */
+export const isCaseKey = (key: string | null): key is string => /^(order|invoice|payment):[\w-]+$/.test(key ?? '')
+
+/**
+ * As divergências de um caso do painel, das críticas para as baixas. Uma nota de dois pedidos aparece aqui nos dois;
+ * `loadCases` a conta só no primeiro.
+ */
+export async function loadCaseFindings(key: string, status: FindingStatus): Promise<Batch> {
+  const [kind, id] = key.split(':') as [string, string]
+  const find = (params: Record<string, string>) => all<Finding>('/findings', { status, ...params })
+  let found: Finding[]
+  if (kind === 'order') {
+    const links = await all<OrderLink>('/links/invoice-orders', { purchaseOrderId: id })
+    const invoiceIds = [...new Set(links.map((l) => l.invoiceId))]
+    const lists = await Promise.all([find({ purchaseOrderId: id }), ...invoiceIds.map((invoiceId) => find({ invoiceId }))])
+    // uma nota pode ser de dois pedidos: a divergência que cita o outro é do caso dele
+    found = lists.flat().filter((f) => !f.purchaseOrderId || f.purchaseOrderId === id)
+  } else if (kind === 'invoice') {
+    found = (await find({ invoiceId: id })).filter((f) => !f.purchaseOrderId)
+  } else {
+    found = (await find({ paymentId: id })).filter((f) => !f.purchaseOrderId && !f.invoiceId)
+  }
+  const unique = [...new Map(found.map((f) => [f.id, f])).values()]
+  return { findings: unique.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)), next: null }
+}
+
+/** Já com o artigo, para completar "Só as divergências…". */
+export async function loadCaseName(key: string): Promise<string> {
+  const [kind, id] = key.split(':') as [string, string]
+  if (kind === 'order') return `do pedido ${(await get<Order>(`/purchase-orders/${id}`)).orderNumber}`
+  if (kind === 'invoice') return `da nota ${(await loadInvoice(id)).number}`
+  return `do pagamento ${(await get<Payment>(`/payments/${id}`)).externalReference}`
+}
+
+/** O registro de onde a lista tira o fornecedor e o número da nota. */
+export function sourceOf(finding: Finding): string | null {
+  if (finding.invoiceId) return `/invoices/${finding.invoiceId}`
+  if (finding.purchaseOrderId) return `/purchase-orders/${finding.purchaseOrderId}`
+  return finding.paymentId && `/payments/${finding.paymentId}`
+}
+
 export const loadInvoice = (id: string) => get<Invoice>(`/invoices/${id}`)
 
 /** Um registro que sumiu ou falhou não pode esconder a divergência: a tela mostra o que tiver. */
@@ -61,7 +115,33 @@ export async function loadRelated(finding: Finding): Promise<Related> {
     optional(finding.documentId, (id) => get<{ originalFilename: string }>(`/documents/${id}`)),
     finding.ruleCode === 'ORDER_TOTAL_EXCEEDED' ? optional(finding.purchaseOrderId, loadBilled) : undefined,
   ])
-  return { invoice, order, payment, document, billed }
+  return { invoice, order, payment, document, billed, files: await loadFiles(finding, { invoice, order, payment }) }
+}
+
+const LINKED_FILES = 5
+
+/** Além do que a divergência cita: as notas somadas de um pedido e os pagamentos somados de uma nota. */
+async function loadFiles(finding: Finding, { invoice, order, payment }: Related): Promise<Related['files']> {
+  const linked = async <L, R>(path: string, params: Record<string, string>, load: (link: L) => Promise<R>): Promise<R[]> => {
+    const links = await get<Page<L>>(path, { ...params, size: LINKED_FILES })
+    return Promise.all(links.content.map(load))
+  }
+  const [invoices, payments] = await Promise.all([
+    order && !invoice
+      ? linked('/links/invoice-orders', { purchaseOrderId: order.id }, (l: OrderLink) => loadInvoice(l.invoiceId)).catch(() => [])
+      : [],
+    invoice && /PAYMENT|PAID$/.test(finding.ruleCode)
+      ? linked('/links/payments', { invoiceId: invoice.id }, (l: PaymentLink) => get<Payment>(`/payments/${l.paymentId}`)).catch(() => [])
+      : [],
+  ])
+  const files = new Map<string, string>()
+  for (const { documentId, number } of [...(invoice ? [invoice] : []), ...invoices]) files.set(documentId, `XML da nota ${number}`)
+  if (order) files.set(order.documentId, 'CSV do pedido')
+  // um CSV traz vários pagamentos: o número só aparece quando há mais de um arquivo
+  const sheets = [...new Set([...(payment ? [payment] : []), ...payments].map((p) => p.documentId))]
+  sheets.forEach((id, index) => files.set(id, sheets.length > 1 ? `CSV de pagamentos ${index + 1}` : 'CSV de pagamentos'))
+  if (finding.documentId && !files.has(finding.documentId)) files.set(finding.documentId, 'Arquivo recebido')
+  return [...files].map(([documentId, name]) => ({ documentId, name }))
 }
 
 /** Quanto as notas cobraram de cada item do pedido; a cancelada não cobra, como nas regras da API. Sem todos os vínculos, melhor não mostrar por item. */

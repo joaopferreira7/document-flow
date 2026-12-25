@@ -29,6 +29,8 @@ const byId = async (path, records) =>
 const csv = async (path) =>
   new TextDecoder('utf-8', { ignoreBOM: true }).decode(await (await call(path)).arrayBuffer())
 
+const base64 = async (path) => Buffer.from(await (await call(path)).arrayBuffer()).toString('base64')
+
 const session = await post('/auth/login', { email: DEMO_EMAIL, password: DEMO_PASSWORD })
 token = session.accessToken
 
@@ -40,11 +42,11 @@ const decide = (rule, action, comment) => {
 await decide('ORDER_NOT_INVOICED', 'acknowledge')
 await decide('PAYMENT_WITHOUT_INVOICE', 'dismiss', 'Pagamento de um serviço, que não tem NF-e.')
 
-const [findings, documents, invoices, orders, payments, runs, summary] = await Promise.all([
+const [findings, documents, invoices, orders, payments, runs, summary, members] = await Promise.all([
   all('/findings'), all('/documents'), all('/invoices'), all('/purchase-orders'), all('/payments'),
-  all('/reconciliation-runs'), get('/reports/summary?status=OPEN'),
+  all('/reconciliation-runs'), get('/reports/summary?status=OPEN'), all('/members'),
 ])
-const [histories, invoiceById, orderById, issues, invoiceOrders, invoiceItems, paymentLinks, exports, templates] =
+const [histories, invoiceById, orderById, issues, invoiceOrders, invoiceItems, paymentLinks, exports, templates, files] =
   await Promise.all([
     byId('/findings', findings),
     byId('/invoices', invoices),
@@ -55,13 +57,16 @@ const [histories, invoiceById, orderById, issues, invoiceOrders, invoiceItems, p
       .then(Object.fromEntries),
     Promise.all(['PURCHASE_ORDER_CSV', 'PAYMENT_CSV'].map(async (t) => [t, await csv(`/csv-templates/${t}`)]))
       .then(Object.fromEntries),
+    Promise.all(documents.map(async ({ id }) => [id, await base64(`/documents/${id}/content`)])).then(Object.fromEntries),
   ])
 
 const recorded = {
   organization: { id: session.organization.id, name: session.organization.name, role: 'VIEWER' },
   findings, histories, documents, issues, invoices, invoiceById, orderById,
   paymentById: Object.fromEntries(payments.map((p) => [p.id, p])),
-  invoiceOrders, invoiceItems, paymentLinks, runs, summary, exports, templates,
+  invoiceOrders, invoiceItems, paymentLinks, runs, summary, exports, templates, files,
+  // só o que a tela mostra: o e-mail não precisa ir para a página publicada
+  members: members.map(({ userId, fullName }) => ({ userId, fullName })),
 }
 await writeFile(new URL('../src/demo/recorded.json', import.meta.url), `${JSON.stringify(recorded, null, 1)}\n`)
 console.log(`${findings.length} divergências, ${documents.length} documentos, ${invoices.length} notas, ${orders.length} pedidos, ${payments.length} pagamentos.`)

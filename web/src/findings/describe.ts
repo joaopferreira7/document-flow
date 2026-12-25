@@ -30,6 +30,8 @@ export interface Related {
   order?: Order
   payment?: Payment
   document?: { originalFilename: string }
+  /** Os arquivos de onde vieram os valores comparados. */
+  files?: { documentId: string; name: string }[]
   /** Por item do pedido, o que as notas já cobraram, em centavos. */
   billed?: Record<string, number>
 }
@@ -204,7 +206,7 @@ const CATALOG: Record<string, Rule> = {
     title: () => 'Notas acima do pedido',
     place: (c) => c.details.orderNumber ?? 'Pedido',
     difference: (c) => `${excess(c)} a mais`,
-    sentence: (c) => `As notas somam ${excess(c)} acima do total do pedido.`,
+    sentence: (c) => `Os produtos das notas somam ${excess(c)} acima do total do pedido. Frete e impostos não entram nesta conta.`,
     left: (c) => c.orderName,
     right: () => 'Notas do pedido',
     rows: (c) => {
@@ -220,7 +222,7 @@ const CATALOG: Record<string, Rule> = {
             wrong: charged > cents(item.totalAmount),
           }
         }),
-        wrong('Total', money(c.expected), money(c.actual)),
+        wrong('Total dos produtos', money(c.expected), money(c.actual)),
       ]
     },
   },

@@ -339,24 +339,19 @@ test('a refused file shows its name and the reason', async () => {
 })
 
 test('any screen shows the new findings when a run finishes', async () => {
-  let finished = false
   const run = { id: 'r1', status: 'PENDING', finishedAt: null }
   fakeApi('ANALYST', ({ path, query }) => {
     if (path === '/reconciliation-runs') {
-      if (!finished) {
-        finished = true
-        return { body: page([run]) }
-      }
-      return { body: page([{ ...run, status: 'SUCCEEDED', finishedAt: '2026-12-21T21:30:00Z' }]) }
+      return { body: page([ran() ? { ...run, status: 'SUCCEEDED', finishedAt: '2026-12-21T21:30:00Z' } : run]) }
     }
-    if (path === '/findings') return { body: page(finished && query.get('severity') === 'HIGH' && ran() ? [finding({})] : []) }
+    if (path === '/findings') return { body: page(query.get('severity') === 'HIGH' && ran() ? [finding({})] : []) }
     return undefined
   })
   const started = Date.now()
   const ran = () => Date.now() - started > 1500
   renderApp('/divergencias')
 
-  expect(await screen.findByText('Nenhuma divergência nesta situação.')).toBeTruthy()
+  expect(await screen.findByText(/Nenhum documento chegou ainda/)).toBeTruthy()
   expect(await screen.findByText('Pedido não encontrado', { selector: 'strong' }, { timeout: 4000 })).toBeTruthy()
 })
 
@@ -412,6 +407,179 @@ test('leaving goes back to the login', async () => {
   await user.click(await screen.findByRole('button', { name: 'Sair' }))
 
   expect(await screen.findByRole('button', { name: 'Entrar' })).toBeTruthy()
+})
+
+const invoice = (id: string, number: number) => ({
+  id, number, series: 1, status: 'ACTIVE', totalAmount: 100, documentId: `doc-${id}`, items: [], installments: [],
+  supplier: { taxIdFormatted: '12.345.678/0001-95', legalName: `Fornecedor ${number}` },
+})
+const received = (over: object) => ({
+  id: 'd1', type: 'NFE', status: 'PROCESSED', statusReason: null, originalFilename: 'nota.xml', relatedAccessKey: null,
+  createdAt: '2026-12-21T21:41:26Z', ...over,
+})
+
+test('a case shows only its findings, across severities, and can be left', async () => {
+  const mine = finding({ id: 'mine', severity: 'LOW', purchaseOrderId: 'p1' })
+  const invoiced = finding({ id: 'invoiced', severity: 'CRITICAL', invoiceId: 'i1', actualValue: 'PC-DA-NOTA' })
+  const other = finding({ id: 'other', invoiceId: 'i1', purchaseOrderId: 'p2', actualValue: 'PC-OUTRO' })
+  fakeApi('ANALYST', ({ path, query }) => {
+    if (path === '/links/invoice-orders') return { body: page([{ id: 'l1', invoiceId: 'i1', purchaseOrderId: 'p1' }]) }
+    if (path === '/purchase-orders/p1') return { body: { id: 'p1', orderNumber: 'PC-7', items: [], supplier: invoice('i1', 7).supplier } }
+    if (path === '/invoices/i1') return { body: invoice('i1', 7) }
+    if (path === '/findings') {
+      const [order, inv, severity] = ['purchaseOrderId', 'invoiceId', 'severity'].map((name) => query.get(name))
+      return { body: page([mine, invoiced, other].filter((f) =>
+        (!order || f.purchaseOrderId === order) && (!inv || f.invoiceId === inv) && (!severity || f.severity === severity))) }
+    }
+    const found = [mine, invoiced, other].find((f) => path === `/findings/${f.id}`)
+    return found && { body: { finding: found, events: [] } }
+  })
+  const user = userEvent.setup()
+  renderApp('/divergencias?caso=order:p1')
+
+  const rows = await listed()
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toContain('PC-DA-NOTA')
+  expect(await screen.findByText(/Só as divergências do pedido PC-7/)).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Mostrar todas' }))
+  await waitFor(async () => expect(await listed()).toHaveLength(3))
+})
+
+test('a finding shows the supplier, who decided and the original files', async () => {
+  const decided = finding({ id: 'f1', status: 'ACKNOWLEDGED', invoiceId: 'i1' })
+  const calls = fakeApi('ANALYST', ({ path, query }) => {
+    if (path === '/invoices/i1') return { body: invoice('i1', 1042) }
+    if (path === '/members') return { body: page([{ userId: 'u1', fullName: 'Ana Souza' }]) }
+    if (path === '/documents/doc-i1') return { body: received({ id: 'doc-i1' }) }
+    if (path === '/documents/doc-i1/content') return { status: 500, body: { detail: 'O arquivo não abriu.' } }
+    if (path === '/findings') return { body: page(query.get('severity') === 'HIGH' ? [decided] : []) }
+    if (path !== '/findings/f1') return undefined
+    return { body: { finding: decided, events: [
+      { action: 'ACKNOWLEDGED', actorUserId: 'u1', comment: null, occurredAt: decided.createdAt },
+      { action: 'OPENED', actorUserId: null, comment: null, occurredAt: decided.createdAt },
+    ] } }
+  })
+  const user = userEvent.setup()
+  renderApp('/divergencias?situacao=ACKNOWLEDGED')
+
+  await waitFor(async () => expect((await listed())[0]).toContain('Fornecedor 1042'))
+  expect(await screen.findByText(/^Reconhecida por Ana Souza em/)).toBeTruthy()
+  expect(screen.getByText(/^Aberta pela conferência em/)).toBeTruthy()
+  expect(screen.getByRole('cell', { name: /^Não confere: / })).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'XML da nota 1042' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('O arquivo não abriu.')
+  expect(calls.some((c) => c.path === '/documents/doc-i1/content')).toBe(true)
+})
+
+test('nothing open is only good news after a run that worked', async () => {
+  let status = 'FAILED'
+  fakeApi('ANALYST', ({ path }) => {
+    if (path === '/reconciliation-runs') return { body: page([{ id: 'r1', status, finishedAt: '2026-12-21T21:30:00Z' }]) }
+    return path === '/documents' ? { body: page([received({})]) } : undefined
+  })
+  const { unmount } = renderApp('/divergencias')
+  expect(await screen.findByText(/A última conferência falhou/)).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Nenhuma divergência aberta' })).toBeNull()
+  unmount()
+
+  status = 'SUCCEEDED'
+  renderApp('/divergencias')
+
+  expect(await screen.findByRole('heading', { name: 'Nenhuma divergência aberta' })).toBeTruthy()
+  expect(screen.queryByText(/Nenhum documento chegou/)).toBeNull()
+})
+
+test('the dashboard of a new organization says where to start', async () => {
+  fakeApi('ANALYST', ({ path }) => (path === '/reports/summary' ? { body: { total: 0, bySeverity: [] } } : undefined))
+  renderApp('/')
+
+  expect(await screen.findByRole('heading', { name: 'Comece pelos documentos' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Enviar documentos' }).getAttribute('href')).toBe('/documentos')
+})
+
+test('the dashboard says when there are more pending documents and why a run was refused', async () => {
+  const failed = Array.from({ length: 12 }, (_, i) =>
+    received({ id: `d${i}`, status: 'FAILED', originalFilename: `nota-${i}.xml`, statusReason: 'Sem resposta do armazenamento.' }))
+  fakeApi('ANALYST', ({ path, method, query }) => {
+    if (path === '/documents') return { body: page(!query.get('status') || query.get('status') === 'FAILED' ? failed : []) }
+    if (path === '/reports/summary') return { body: { total: 0, bySeverity: [] } }
+    return path === '/reconciliation-runs' && method === 'POST' ? { status: 409, body: { detail: 'Já há uma conferência.' } } : undefined
+  })
+  const user = userEvent.setup()
+  renderApp('/')
+
+  const table = within(await screen.findByRole('table', { name: 'Documentos com pendência' }))
+  expect(table.getAllByRole('row')).toHaveLength(11)
+  expect(table.getAllByText('Falhou no processamento: Sem resposta do armazenamento.')).toHaveLength(10)
+  expect(table.getByRole('link', { name: 'nota-0.xml' }).getAttribute('href')).toBe('/documentos?situacao=FAILED')
+  expect(screen.getByText(/Há mais documentos com pendência/)).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Conferir agora' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('Já há uma conferência.')
+})
+
+test('documents are filtered and paged by the address', async () => {
+  const calls = fakeApi('ANALYST', ({ path }) =>
+    path === '/documents' ? { body: { ...page([received({})]), totalElements: 60, totalPages: 3 } } : undefined)
+  const queried = () => calls.filter((c) => c.path === '/documents' && c.query.get('size') === '20').at(-1)?.query
+  const user = userEvent.setup()
+  renderApp('/documentos?situacao=REJECTED&pagina=2')
+
+  await screen.findByRole('button', { name: 'nota.xml' })
+  expect([queried()?.get('status'), queried()?.get('page')]).toEqual(['REJECTED', '1'])
+
+  await user.selectOptions(screen.getByLabelText('Tipo'), 'DANFE_PDF')
+  await waitFor(() => expect([queried()?.get('status'), queried()?.get('type'), queried()?.get('page')]).toEqual(['REJECTED', 'DANFE_PDF', '0']))
+})
+
+test('a retried document is followed to the end, even when the filter hides it', async () => {
+  let answer: { status: number; body?: object } = { status: 500, body: { detail: 'O servidor falhou.' } }
+  let state = 'REJECTED'
+  fakeApi('ANALYST', ({ path, method, query }) => {
+    const file = received({ status: state, statusReason: 'Empresa não cadastrada.' })
+    if (path === '/documents') return { body: page(query.get('status') === state ? [file] : []) }
+    if (path === '/documents/d1') {
+      state = 'REJECTED'
+      return { body: file }
+    }
+    if (path !== '/documents/d1/reprocess' || method !== 'POST') return undefined
+    if (answer.status !== 500) state = 'QUEUED'
+    return answer
+  })
+  const user = userEvent.setup()
+  renderApp('/documentos?situacao=REJECTED')
+
+  const row = within(await screen.findByRole('row', { name: /nota\.xml/ }))
+  await user.click(row.getByRole('button', { name: 'Processar de novo' }))
+  expect((await row.findByRole('alert')).textContent).toBe('O servidor falhou.')
+
+  // outra pessoa pediu antes: a API recusa, mas o documento está na fila
+  answer = { status: 409, body: { detail: 'O documento já está na fila ou em processamento.' } }
+  await user.click(row.getByRole('button', { name: 'Processar de novo' }))
+  const line = await screen.findByText('nota.xml voltou para a fila.')
+  expect(document.activeElement).toBe(line)
+  expect(await screen.findByText('nota.xml: rejeitado. Empresa não cadastrada.', {}, { timeout: 4000 })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Processar de novo' })).toBeTruthy()
+})
+
+test('the template menu closes with Esc and with a click outside', async () => {
+  fakeApi('ANALYST', () => undefined)
+  const user = userEvent.setup()
+  renderApp('/documentos')
+  const label = await screen.findByText('Baixar modelo de CSV')
+  const menu = label.closest('details') as HTMLDetailsElement
+
+  menu.open = true
+  screen.getByRole('button', { name: 'Pagamentos' }).focus()
+  await user.keyboard('{Escape}')
+  expect(menu.open).toBe(false)
+  expect(document.activeElement).toBe(label)
+
+  menu.open = true
+  await user.click(screen.getByRole('heading', { name: 'Documentos' }))
+  expect(menu.open).toBe(false)
 })
 
 test('the published demo works without a server', async () => {

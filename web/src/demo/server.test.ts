@@ -34,6 +34,15 @@ describe('the recorded API', () => {
     expect(rows.slice(1).every((row) => row.startsWith('"HIGH"'))).toBe(true)
   })
 
+  it('answers what a case, an author and an original file ask for', async () => {
+    const [link] = (await list<{ invoiceId: string; purchaseOrderId: string }>('/links/invoice-orders')).content
+    expect((await list(`/findings?status=OPEN&purchaseOrderId=${link?.purchaseOrderId}`)).totalElements).toBe(2)
+    expect((await list(`/findings?status=OPEN&invoiceId=${link?.invoiceId}`)).totalElements).toBeGreaterThan(0)
+    expect((await list('/members')).content).toEqual([{ userId: expect.any(String), fullName: 'Ana Souza' }])
+    const xml = (await list<{ id: string }>('/documents?type=NFE')).content[0]
+    expect(await (await call(`/documents/${xml?.id}/content`)).text()).toContain('<nfeProc')
+  })
+
   it('knows that one DANFE has no XML', async () => {
     const danfes = (await list<{ relatedAccessKey: string }>('/documents?type=DANFE_PDF&status=PROCESSED')).content
     const found = await Promise.all(danfes.map(async (d) => (await list(`/invoices?accessKey=${d.relatedAccessKey}`)).totalElements))
