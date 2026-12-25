@@ -31,7 +31,11 @@ export function Dashboard() {
 
       <dl className="figures" aria-label="Divergências por gravidade">
         {(summary.data?.bySeverity ?? []).map((s) => (
-          <div key={s.severity}><dt>{SEVERITY_PLURAL[s.severity]}</dt><dd>{s.total}</dd></div>
+          <div key={s.severity}><dt>{SEVERITY_PLURAL[s.severity]}</dt>
+            <dd className={s.severity === 'CRITICAL' && s.total > 0 ? 'alert' : undefined}>
+              {s.total > 0 ? <Link to={`/divergencias?gravidade=${s.severity}`} aria-label={`${s.total} ${SEVERITY_PLURAL[s.severity].toLowerCase()}, ver na lista`}>{s.total}</Link> : s.total}
+            </dd>
+          </div>
         ))}
         {summary.data && documents.data && (
           <div className="wide"><dt>Documentos recebidos</dt><dd>{documents.data.totalElements}</dd></div>

@@ -21,6 +21,16 @@ let onSession: (organization: Organization | null) => void = () => {}
 /** Quem responde às chamadas: a rede ou, na demonstração sem servidor, as respostas gravadas. */
 let answer: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init)
 
+/** O id de quem entrou, que o token de acesso já traz. A demonstração sem servidor não tem um. */
+export function currentUserId(): string | null {
+  try {
+    const payload = accessToken?.split('.')[1]?.replaceAll('-', '+').replaceAll('_', '/')
+    return payload ? (JSON.parse(atob(payload)).sub ?? null) : null
+  } catch {
+    return null
+  }
+}
+
 export function answerWith(api: typeof answer): void {
   answer = api
 }

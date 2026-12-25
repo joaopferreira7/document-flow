@@ -171,9 +171,9 @@ const CATALOG: Record<string, Rule> = {
     right: (c) => references(c).slice(1).join(', ') || 'Repetido',
     rows: (c) => present([
       c.invoice && same('Nota', String(c.invoice.number), String(c.invoice.number)),
-      c.details.paymentDate !== undefined && wrong('Data', day(c.details.paymentDate), day(c.details.paymentDate)),
+      c.details.paymentDate !== undefined && same('Data', day(c.details.paymentDate), day(c.details.paymentDate)),
       c.details.amount !== undefined
-        ? wrong('Valor', money(c.details.amount), money(c.details.amount))
+        ? wrong('Valor', money(c.details.amount), `${money(c.details.amount)}, repetido`)
         : wrong('Pagamentos', c.expected, c.actual),
     ]),
   },
@@ -242,8 +242,6 @@ const CATALOG: Record<string, Rule> = {
     right: (c) => ({ over: 'Pagamentos', under: 'Pago', allocated: 'Ligado a notas' })[amountCase(c)],
     rows: (c) => present([
       amountCase(c) === 'under' && c.details.dueDate !== undefined && same('Vencimento', day(c.details.dueDate), null),
-      amountCase(c) === 'over' && c.invoice && c.invoice.installments.length > 0
-        && same('Parcelas', plural(c.invoice.installments.length, 'parcela', 'parcelas'), null),
       wrong('Total', money(c.expected), money(c.actual)),
     ]),
   },
