@@ -79,7 +79,7 @@
 
 **Pronto quando:** os [critérios de sucesso do MVP](PRODUCT.md#54-critérios-de-sucesso-do-mvp) estão atendidos.
 
-**Resultado (20/12/2026):** `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 305 de integração). `samples/demo.sh` num ambiente novo, com a imagem em Java 21, apontou as seis divergências da tabela do README; `DANFE_WITHOUT_XML`, que só dispara no dia seguinte, é coberta por `DanfeIT`. A V10 foi aplicada sobre uma cópia do volume existente (versão 6 para 10, documentos preservados). Para o ambiente completo, o comando é `docker compose --profile full up`; o `docker compose up` simples sobe só a infraestrutura. Confirmada no GitHub Actions (Java 21) no commit `8ee641f`.
+**Resultado (20/12/2026):** `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 305 de integração). `samples/demo.sh` num ambiente novo, com a imagem em Java 21, apontou as seis divergências da tabela do README; `DANFE_WITHOUT_XML`, que só dispara no dia seguinte, é coberta por `DanfeIT`. A V10 foi aplicada sobre uma cópia do volume existente (versão 6 para 10, documentos preservados). Para o ambiente completo, o comando é `docker compose --profile full up`; o `docker compose up` simples sobe só a infraestrutura. Confirmada no GitHub Actions (Java 21) no commit `d975348`.
 
 ## Fase 8 — Endurecimento (antes de dados reais)
 
@@ -92,7 +92,7 @@ Destino decidido em 20/12/2026: **demonstração pública de portfólio, só com
 - [x] Configuração de produção com TLS e Swagger desligado por padrão, ensaiada nesta máquina
 - A API não vai para um servidor por enquanto (decisão de 21/12/2026, na Fase 9)
 
-**Row-Level Security (20/12/2026):** migração V11. `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 310 de integração). A V11 foi aplicada sobre uma cópia do volume existente (versão 6 para 11, dados preservados) e a demo passou por cima, com a imagem em Java 21. Confirmado no GitHub Actions (Java 21) no commit `560444e`.
+**Row-Level Security (20/12/2026):** migração V11. `verify` verde nas duas ordens no JDK 25 (343 testes de unidade e 310 de integração). A V11 foi aplicada sobre uma cópia do volume existente (versão 6 para 11, dados preservados) e a demo passou por cima, com a imagem em Java 21. Confirmado no GitHub Actions (Java 21) no commit `8940b71`.
 
 **Segurança (20/12/2026):** teto de memória na leitura do PDF, ClamAV, Trivy e Dependabot no CI. A imagem passou na varredura sem falha alta ou crítica com correção, depois de atualizar o sistema e retirar o `pebble` da imagem base. A revisão foi feita por quem escreveu o código (cabeçalhos, actuator, limite de tentativas atrás do proxy, Swagger, cadastro): não é uma auditoria independente.
 
@@ -108,7 +108,7 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Backup, exclusão e deploy (20/12/2026):** ensaiados nesta máquina com `compose.prod.yaml`, HTTPS e antivírus de verdade: backup, restauração sobre volumes apagados, exclusão de uma organização e limpeza da demonstração.
 
-**Suíte e CI:** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 317 de integração). Confirmado no GitHub Actions (Java 21), com a varredura da imagem, no commit `13a2596`.
+**Suíte e CI:** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 317 de integração). Confirmado no GitHub Actions (Java 21), com a varredura da imagem, no commit `8af3889`.
 
 **Se um dia a API for para um servidor:** o passo a passo está em [OPERATIONS](OPERATIONS.md), com uma conta só de leitura, dados de exemplo recriados a cada limpeza (`scripts/reset-demo.sh`) e o cadastro fechado. A configuração nunca rodou fora desta máquina. Antes de dados reais, ainda: prazo de guarda fiscal confirmado com um contador, aviso de privacidade, encarregado e disco cifrado.
 
@@ -123,11 +123,11 @@ Com 100 mil notas e cerca de 100 mil divergências abertas numa organização, a
 
 **Pronto quando:** um visitante abre a demonstração pelo navegador, sem instalar nada.
 
-**Resultado (21/12/2026):** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 324 de integração) e 35 testes das telas no Node 26. Conferido no navegador contra a aplicação de verdade, como dono e como visitante: entrar, sair, recarregar, token vencido, quatro janelas ao mesmo tempo, reconhecer, descartar, conferir, enviar arquivos e baixar as planilhas. Confirmado no GitHub Actions (Java 21 e Node 24) no commit `f752968`. Falta conferir num celular de verdade e no Safari.
+**Resultado (21/12/2026):** `verify` verde nas duas ordens no JDK 25 (354 testes de unidade e 324 de integração) e 35 testes das telas no Node 26. Conferido no navegador contra a aplicação de verdade, como dono e como visitante: entrar, sair, recarregar, token vencido, quatro janelas ao mesmo tempo, reconhecer, descartar, conferir, enviar arquivos e baixar as planilhas. Confirmado no GitHub Actions (Java 21 e Node 24) no commit `6526bb4`. Falta conferir num celular de verdade e no Safari.
 
 **Fica para depois:** troca de organização, cadastro, membros e convites e configuração das regras continuam só na API. O painel junta pedido, nota e pagamento no navegador, com várias consultas pequenas e só para os dez casos mais graves; se o volume crescer, isso vira um endpoint.
 
-**Demonstração sem servidor (decidido em 21/12/2026):** só as telas vão para a Vercel, com o que a API respondeu aos arquivos de `samples/`. A página avisa que não tem servidor. O visitante só consulta e baixa planilhas; enviar arquivos e conferir de novo continuam só na versão local. Os 43 testes das telas passam, e o build foi conferido no navegador com os cabeçalhos do `vercel.json`: nenhuma chamada à rede para a API. No ar desde 21/12/2026, a partir do commit `ecea17d`, com o GitHub Actions verde; conferida no endereço público sem login.
+**Demonstração sem servidor (decidido em 21/12/2026):** só as telas vão para a Vercel, com o que a API respondeu aos arquivos de `samples/`. A página avisa que não tem servidor. O visitante só consulta e baixa planilhas; enviar arquivos e conferir de novo continuam só na versão local. Os 43 testes das telas passam, e o build foi conferido no navegador com os cabeçalhos do `vercel.json`: nenhuma chamada à rede para a API. No ar desde 21/12/2026, a partir do commit `e72cdb9`, com o GitHub Actions verde; conferida no endereço público sem login.
 
 **Página de apresentação (22/12/2026):** o endereço público passou a abrir na apresentação do projeto, com as telas em `/app/` e sem a tela de entrada. A abertura é uma cena 3D controlada pela rolagem, feita no Blender (`landing/film`), e a pessoa pode procurar os quatro erros do exemplo antes de ver a resposta. As telas ganharam as mesmas cores.
 
