@@ -14,7 +14,11 @@ O site tem duas partes: a página de apresentação (`landing/site`) na raiz e a
 junta as duas em `web/dist`. A página está fora do *Root Directory*, então a opção da Vercel que inclui arquivos
 de fora dele precisa ficar ligada (é o padrão).
 
-A animação da abertura são imagens feitas no Blender. Para refazer, com Blender 5, FFmpeg, Chrome e uma placa NVIDIA:
+A abertura mostra fotos das telas de verdade, com os dados gravados, em `landing/site/assets/telas`. Se uma dessas telas mudar,
+refaça as fotos com Chrome e FFmpeg: dentro de `web/`, `npm i --no-save playwright-core && node ../landing/telas/capturar.mjs`.
+O script mostra onde ficou cada valor; copie para `CELLS`, em `landing/site/open.js`, senão os papéis pousam fora do lugar.
+
+A imagem do fechamento e as cenas do vídeo são feitas no Blender. Para refazer, com Blender 5, FFmpeg, Chrome e uma placa NVIDIA:
 `bash landing/film/render.sh <pasta de trabalho>`. `preview.sh`, na mesma pasta, faz uma prova rápida.
 
 As respostas ficam em `web/src/demo/recorded.json`. Para gravar outra vez, por exemplo depois de mudar uma
