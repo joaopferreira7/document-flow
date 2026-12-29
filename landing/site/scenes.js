@@ -1,8 +1,7 @@
 // As cenas depois do jogo: o formulário que imprime, a fila que cai, as decisões riscadas e a folha destacada.
 // Sem este arquivo, ou com movimento reduzido, tudo aparece parado e na ordem.
 (() => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  document.documentElement.classList.add('live')
+  if (!document.documentElement.classList.contains('live')) return
 
   const clamp = (v) => Math.min(1, Math.max(0, v))
   const between = (v, from, to) => clamp((v - from) / (to - from))
@@ -14,12 +13,40 @@
   const choices = [...document.querySelectorAll('.choices > div')]
   const pad = $('.pad')
   const sheet = $('.sheet')
+  const find = $('.find')
+  const papers = [...document.querySelectorAll('.desk .paper')]
+  const shot = $('.case .shot')
+  const wide = matchMedia('(min-aspect-ratio: 1/1) and (min-width: 861px)')
+
+  // quem chega aos papéis pelo teclado já os encontra na mesa
+  let typing = false
+  find.addEventListener('focusin', ({ target }) => {
+    if (typing || !target.closest('.paper') || !target.matches(':focus-visible')) return
+    typing = true
+    follow()
+    target.scrollIntoView({ block: 'center' })
+  })
 
   function follow() {
     const h = innerHeight
     const rowBoxes = rows.map((row) => row.getBoundingClientRect())
     const choiceBoxes = choices.map((choice) => choice.getBoundingClientRect())
     const padTop = pad.getBoundingClientRect().top
+    // os papéis saem da tela do sistema e se espalham pela mesa
+    const from = wide.matches ? shot.offsetTop + shot.offsetHeight * 0.6 : 0
+    const deskTop = find.getBoundingClientRect().top + papers[0].parentElement.offsetTop
+    const flights = papers.map((paper, i) => {
+      if (!wide.matches || typing) return ['', '']
+      const t = 1 - (1 - between(deskTop, h * (1.02 - i * 0.05), h * (0.5 - i * 0.05))) ** 2
+      if (t === 1) return ['', '']
+      const x = shot.offsetLeft + shot.offsetWidth / 2 - (paper.offsetLeft + paper.offsetWidth / 2)
+      const y = from - (find.offsetTop + paper.offsetTop + paper.offsetHeight / 2)
+      return [`translate(${x * (1 - t)}px, ${y * (1 - t)}px) rotate(${(1 - t) * (i - 1) * 14}deg) scale(${0.2 + 0.8 * t})`, t === 0 ? 'waiting' : '']
+    })
+    papers.forEach((paper, i) => {
+      paper.style.transform = flights[i][0]
+      paper.classList.toggle('waiting', flights[i][1] !== '')
+    })
 
     // uma linha por vez, em passos, como a cabeça de uma matricial
     rows.forEach((row, i) => {

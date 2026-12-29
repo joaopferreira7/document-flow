@@ -14,7 +14,8 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
-<script src="film.js" defer></script>
+<script src="live.js"></script>
+<script src="open.js" defer></script>
 <script src="game.js" defer></script>
 <script src="scenes.js" defer></script>
 </head>
@@ -22,7 +23,7 @@
 <a class="skip" href="#ache">Pular a animação</a>
 
 <header class="bar">
-  <a class="logo" href="#inicio">DocumentFlow</a>
+  <a class="logo" href="#inicio"><span>DocumentFlow</span></a>
   <nav aria-label="Principal">
     <a href="#como-funciona">Como funciona</a>
     <a href="#decisoes">Decisões</a>
@@ -32,38 +33,55 @@
 </header>
 
 <main>
-  <section class="film" id="inicio" aria-label="Apresentação">
+  <section class="open" id="inicio" aria-label="Apresentação">
     <div class="stage">
-      <canvas aria-hidden="true"></canvas>
-      <div class="beat hero on" data-from="0" data-to="54">
-        <picture><source media="(max-aspect-ratio: 1/1)" srcset="assets/film/tall/024.webp"><img src="assets/film/wide/024.webp" alt=""></picture>
+      <div class="worlds" aria-hidden="true"><i class="w-pedido"></i><i class="w-nota"></i><i class="w-pago"></i><i class="w-erro"></i></div>
+      <div class="set">
+        <h1><span class="name"><span>Document</span><span>Flow</span></span> <span class="tag">Conferência automática de documentos fiscais.</span></h1>
         <div class="words">
-          <h1>Conferência automática de documentos fiscais.</h1>
           <p>O DocumentFlow compara o pedido, a nota e o pagamento, e mostra o que não bate antes de o dinheiro sair.</p>
           <div class="row">
             <a class="btn" href="/app/">Abrir a demonstração</a>
             <a class="btn line" href="https://github.com/joaopferreira7/document-flow">Ver no GitHub</a>
           </div>
         </div>
+        <div class="screen">
+          <div class="cam">
+            <picture class="painel"><source media="(max-aspect-ratio: 1/1)" srcset="assets/telas/painel-cel.webp" width="780" height="800"><img src="assets/telas/painel.webp" width="1920" height="1000" alt=""></picture>
+            <i class="mask"></i><i class="mask"></i><i class="mask"></i><i class="mask"></i>
+            <svg class="pen" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M22 8C48 -3 92 2 97 23S62 54 32 48S-4 23 12 11S58 -1 80 6"/></svg>
+            <picture class="comeco"><source media="(max-aspect-ratio: 1/1)" srcset="assets/telas/comeco-cel.webp" width="780" height="800"><img src="assets/telas/comeco.webp" width="1920" height="1000" fetchpriority="high" alt="Tela do DocumentFlow antes de receber arquivos: comece pelos documentos, com pedidos de compra, notas fiscais e pagamentos"></picture>
+            <picture class="achado"><source media="(max-aspect-ratio: 1/1)" srcset="assets/telas/divergencia-cel.webp" width="780" height="800"><img src="assets/telas/divergencia.webp" width="1920" height="1000" alt=""></picture>
+          </div>
+        </div>
+        <div class="sheets" aria-hidden="true">
+          <div class="leaf pedido"><b>Pedido de compra</b><small>PC-2026-0042</small><p><span>Parafuso sextavado M8</span><span>1.000</span><span>0,30</span></p><p><span>Luva de proteção G</span><span>50</span><span>12,90</span></p><footer><span>Total</span><strong>R$&nbsp;945,00</strong></footer></div>
+          <div class="leaf pago"><b>Pagamentos</b><small>Nota 1042</small><p><span>PAG-2026-101</span><span>500,00</span></p><p><span>PAG-2026-102</span><span>500,00</span></p><p><span>PAG-2026-103</span><span>500,00</span></p><footer><span>Total</span><strong>R$&nbsp;1.500,00</strong></footer></div>
+          <div class="leaf nota"><b>Nota fiscal</b><small>1042</small><p><span>Parafuso sextavado M8</span><span>1.000</span><span>0,35</span></p><p><span>Luva de proteção G</span><span>50</span><span>12,90</span></p><footer><span>Total</span><strong>R$&nbsp;1.000,00</strong></footer></div>
+        </div>
       </div>
-      <div class="beat top" data-from="84" data-to="106">
-        <picture><source media="(max-aspect-ratio: 1/1)" srcset="assets/film/tall/096.webp"><img loading="lazy" src="assets/film/wide/096.webp" alt=""></picture>
-        <h2>Três papéis precisam dizer a mesma coisa.</h2>
-      </div>
-      <div class="beat box" data-from="118" data-to="137">
-        <picture><source media="(max-aspect-ratio: 1/1)" srcset="assets/film/tall/128.webp"><img loading="lazy" src="assets/film/wide/128.webp" alt=""></picture>
-        <h2>O pedido combinou R$&nbsp;0,30. A nota cobra R$&nbsp;0,35.</h2>
-      </div>
-      <div class="beat box" data-from="156" data-to="999">
-        <picture><source media="(max-aspect-ratio: 1/1)" srcset="assets/film/tall/173.webp"><img loading="lazy" src="assets/film/wide/173.webp" alt=""></picture>
-        <h2>Cinco centavos por parafuso. Em mil parafusos, R$&nbsp;50,00.</h2>
-      </div>
+      <h2 class="same"><span>Três papéis precisam dizer a mesma coisa.</span></h2>
+      <ol class="sums">
+        <li class="s-pedido"><p><span>O pedido combinou</span> <b>R$&nbsp;945,00</b></p></li>
+        <li class="s-nota"><p><span>A nota cobra</span> <b>R$&nbsp;1.000,00</b></p></li>
+        <li class="s-pago"><p><span>Saíram do caixa</span> <b>R$&nbsp;1.500,00</b></p></li>
+        <li class="s-erro"><p><span>Pagaram a mais</span> <b>R$&nbsp;500,00</b></p></li>
+      </ol>
     </div>
+  </section>
+
+  <section class="case" id="caso">
+    <div class="case-words">
+      <h2>O erro aparece com nome, valor e origem.</h2>
+      <p>Esta é a tela do sistema com os dados do exemplo. O pagamento a mais não veio sozinho: o pedido combinou R$&nbsp;0,30 por parafuso e a nota cobra R$&nbsp;0,35. Cinco centavos por parafuso. Em mil parafusos, R$&nbsp;50,00.</p>
+      <a class="btn" href="/app/divergencias">Ver este caso na demonstração</a>
+    </div>
+    <picture class="shot"><source media="(max-aspect-ratio: 1/1)" srcset="assets/telas/divergencia-cel.webp" width="780" height="800"><img src="assets/telas/divergencia.webp" width="1920" height="1000" loading="lazy" alt="Tela de divergências do DocumentFlow: pagamentos acima da nota 1042, com R$ 500,00 a mais. A nota é de R$ 1.000,00 e os pagamentos somam R$ 1.500,00"></picture>
   </section>
 
   <section class="find" id="ache">
     <div class="find-head">
-      <h2>São quatro erros nestes papéis. Ache antes do sistema.</h2>
+      <h2>O sistema apontou quatro erros nestes papéis. Ache onde estão.</h2>
       <p>Clique no valor que parece errado. É o mesmo caso que está na demonstração.</p>
     </div>
     <div class="desk">
